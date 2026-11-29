@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Form, HTTPException, UploadFile
 from lestash.core.activities import record_activities, record_saved
 from lestash.core.agents import link_agents
+from lestash.core.blobs import BlobStore, record_blob, store_root
 from lestash.core.database import dump_metadata, resolve_parent_id
 from lestash.core.import_reminders import record_import
 from lestash.core.links import link_items
@@ -13,6 +14,11 @@ from lestash.core.sync import dedupe_notebooks
 from lestash.core.text_files import SOURCE_TYPE as TEXT_SOURCE
 from lestash.core.text_files import add_text_file, text_format
 from lestash.importers import merge_with_stored, parse_json_items, parse_zip
+from lestash.importers.claude_export import (
+    BLOCKS_KEY,
+    CONTENT_BLOCKS_TYPE,
+    store_content_blocks,
+)
 
 from lestash_server.deps import get_config, get_db
 from lestash_server.models import (
@@ -124,7 +130,9 @@ async def import_file(
         # parts and on its day, as a share does
         now = datetime.now(UTC)
         items = [i if i.created_at else i.model_copy(update={"created_at": now}) for i in items]
+    blobs = _store_blocks(items)
     with get_db() as conn:
+        _record_blobs(conn, blobs)
         # A bulk .zip or .json import counts every item it stores, as before
         placed: list[tuple[int, bool]] | None = [] if one_page else None
         items_added, import_errors = _insert_items_with_parents(
@@ -170,6 +178,21 @@ def _import_text(data: bytes, filename: str, parent_id: int | None) -> ImportRes
     )
 
 
+def _store_blocks(items):
+    """Put a Claude export's message blocks in the file store before the import writes,
+    since it is file work (#401, #443)."""
+    if not any(i.metadata and BLOCKS_KEY in i.metadata for i in items):
+        return []
+    return store_content_blocks(items, BlobStore(store_root(get_config())))
+
+
+def _record_blobs(conn, blobs):
+    for blob in blobs:
+        record_blob(conn, blob, CONTENT_BLOCKS_TYPE)
+    if blobs:
+        conn.commit()
+
+
 def _upsert_item(conn, item, parent_id=None):
     """Insert or update a single item. Returns the row ID, or None if skipped.
 
@@ -181,6 +204,8 @@ def _upsert_item(conn, item, parent_id=None):
     metadata = dict(item.metadata) if item.metadata else {}
     if parent_id or item.parent_id:
         metadata.pop("_parent_source_id", None)
+    # Never stored in the row: store_content_blocks puts them in the file store (#443)
+    metadata.pop(BLOCKS_KEY, None)
     metadata_json = dump_metadata(metadata) if metadata else None
     source_id = item.source_id or item.url
 
@@ -481,7 +506,9 @@ def import_from_drive(body: DriveImportRequest):
                 )
                 continue
 
+            blobs = _store_blocks(items)
             with get_db() as conn:
+                _record_blobs(conn, blobs)
                 items_added, import_errors = _insert_items_with_parents(conn, items)
                 if record_import(conn, source_type, items_added, name=path.name):
                     conn.commit()

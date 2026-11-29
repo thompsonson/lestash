@@ -15,15 +15,23 @@ Two layouts:
 
 Items keep the source ids and fields the first import of an export stored, so a newer
 export updates those items rather than adding copies.
+
+A message's text is its `text` blocks, joined as Claude joins them. Its blocks as the
+export gives them (text, thinking, tool use and results) go to the file store, one JSON
+file per message, named by its SHA-256 (#443): ``store_content_blocks`` puts them there
+before the import writes, and the item's metadata names the file. A message with no
+text, only thinking or tool use, is kept too, so replies that follow it stay in order.
 """
 
 import contextlib
+import io
 import json
 import logging
 import re
 import zipfile
 from datetime import UTC, datetime
 
+from lestash.core.blobs import Blob, BlobStore
 from lestash.models.item import ItemCreate
 
 logger = logging.getLogger(__name__)
@@ -33,6 +41,11 @@ SUMMARY_CHARS = 200
 # A message you sent is titled by its start
 TITLE_CHARS = 80
 EMPTY_CONVERSATION = "(empty conversation)"
+# A message with thinking or tool use only
+NO_TEXT = "(no text)"
+# Until store_content_blocks swaps them for the file they're stored in
+BLOCKS_KEY = "_content_blocks"
+CONTENT_BLOCKS_TYPE = "application/json"
 NO_DESCRIPTION = "(no description)"
 PROMPT_HEADING = "\n\n---\n\n**Prompt template:**\n"
 
@@ -158,15 +171,22 @@ def _when(value: object) -> datetime | None:
     return None
 
 
+def _blocks(message: dict) -> list[dict] | None:
+    """The message's content blocks; None for an export that has none."""
+    blocks = message.get("content")
+    if not isinstance(blocks, list):
+        return None
+    return [b for b in blocks if isinstance(b, dict)]
+
+
 def _text(message: dict) -> str:
-    """The message's text; an export without `text` has it in its content blocks."""
-    text = message.get("text") or ""
-    if text.strip():
-        return text
-    blocks = message.get("content") or []
-    return "\n\n".join(
-        b.get("text") or "" for b in blocks if isinstance(b, dict) and b.get("type") == "text"
-    )
+    """The message's `text` blocks, joined with nothing between them, as Claude joins them
+    into the message's `text` field. That field also holds its thinking, unmarked, and a
+    placeholder for each tool call, so it is used only when a message has no blocks."""
+    blocks = _blocks(message)
+    if not blocks:
+        return message.get("text") or ""
+    return "".join(b.get("text") or "" for b in blocks if b.get("type") == "text")
 
 
 def _conversation(conversation: dict) -> list[ItemCreate]:
@@ -191,35 +211,49 @@ def _conversation(conversation: dict) -> list[ItemCreate]:
             "has_files": any(m.get("files") for m in messages),
         },
     )
+    if conversation.get("updated_at"):
+        assert parent.metadata is not None
+        parent.metadata["updated_at"] = conversation["updated_at"]
     return [parent, *children]
 
 
 def _message(message: dict, conversation_uuid: str) -> ItemCreate | None:
     uuid = message.get("uuid")
+    if not uuid:
+        return None
     text = _text(message)
-    if not uuid or not text.strip():
-        return None  # tool calls and thinking only: nothing to read
     sender = message.get("sender") or "unknown"
     own = sender == "human"
     metadata: dict[str, object] = {"sender": sender, "_parent_source_id": conversation_uuid}
+    # The message it follows: a conversation with branches has several replies to one
+    # message. The export's root marker is kept as given.
+    if message.get("parent_message_uuid"):
+        metadata["parent_message_uuid"] = message["parent_message_uuid"]
+    if message.get("updated_at"):
+        metadata["updated_at"] = message["updated_at"]
+    blocks = _blocks(message)
+    if blocks:
+        metadata[BLOCKS_KEY] = blocks
     attachments = [a for a in message.get("attachments") or [] if isinstance(a, dict)]
     if attachments:
-        # The extracted text stays out: the message already quotes what matters
         metadata["attachments"] = [
-            {key: a.get(key) for key in ("file_name", "file_size", "file_type")}
+            {
+                key: a.get(key)
+                for key in ("file_name", "file_size", "file_type", "extracted_content")
+            }
             for a in attachments
         ]
     files = [f.get("file_name") for f in message.get("files") or [] if isinstance(f, dict)]
     if files:
         metadata["files"] = files
     title = None
-    if own:
+    if own and text.strip():
         title = text[:TITLE_CHARS] + ("..." if len(text) > TITLE_CHARS else "")
     return ItemCreate(
         source_type="claude",
         source_id=uuid,
         title=title,
-        content=text,
+        content=text if text.strip() else NO_TEXT,
         created_at=_when(message.get("created_at")),
         is_own_content=own,
         metadata=metadata,
@@ -301,3 +335,27 @@ def _memories(memory: dict) -> list[ItemCreate]:
             )
         )
     return items
+
+
+def store_content_blocks(items: list[ItemCreate], store: BlobStore) -> list[Blob]:
+    """Put each message's content blocks in the file store, and name the file in its
+    metadata: ``content_blocks`` with its sha256, size and number of blocks.
+
+    Run before the import writes: it is file work. The JSON is written the same way each
+    time, so the same blocks are the same file, and a newer export changes the item only
+    where its blocks changed. Returns the files, for the caller to record.
+    """
+    stored: list[Blob] = []
+    for item in items:
+        if not item.metadata or BLOCKS_KEY not in item.metadata:
+            continue
+        blocks = item.metadata.pop(BLOCKS_KEY)
+        data = json.dumps(blocks, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        blob = store.put_stream(io.BytesIO(data.encode()))
+        item.metadata["content_blocks"] = {
+            "sha256": blob.sha256,
+            "size": blob.size,
+            "count": len(blocks),
+        }
+        stored.append(blob)
+    return stored
