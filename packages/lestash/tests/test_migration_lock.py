@@ -338,3 +338,27 @@ def test_a_lock_that_outlasts_the_busy_timeout_is_raised(monkeypatch):
     monkeypatch.setattr(database.time, "sleep", lambda s: None)
     with pytest.raises(sqlite3.OperationalError, match="locked"):
         database._use_wal(_LockedThenFree(locked=1000))
+
+
+def test_a_connection_that_fails_to_set_up_is_closed(test_db, monkeypatch):
+    """Review r1.1: the connection is closed when setting it up raises."""
+    import pytest
+    from lestash.core import database
+
+    opened = []
+    real_connect = sqlite3.connect
+
+    def connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    def locked(conn):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(database.sqlite3, "connect", connect)
+    monkeypatch.setattr(database, "_use_wal", locked)
+    with pytest.raises(sqlite3.OperationalError), get_connection(test_db):
+        pass
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        opened[-1].execute("SELECT 1")

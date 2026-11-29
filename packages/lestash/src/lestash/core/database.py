@@ -1499,18 +1499,19 @@ def get_connection(config: Config | None = None) -> Iterator[sqlite3.Connection]
         init_database(config)
 
     conn = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_S)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    _use_wal(conn)
-
-    # Apply any pending migrations
-    current_version = get_schema_version(conn)
-    if current_version < SCHEMA_VERSION:
-        apply_migrations(conn)
-
     try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        _use_wal(conn)
+
+        # Apply any pending migrations
+        current_version = get_schema_version(conn)
+        if current_version < SCHEMA_VERSION:
+            apply_migrations(conn)
+
         yield conn
     finally:
+        # Also when setting up fails: a connection left open holds its file
         conn.close()
 
 
