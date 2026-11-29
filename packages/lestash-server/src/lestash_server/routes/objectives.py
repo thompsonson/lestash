@@ -8,6 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from lestash.core import objectives as core
+from lestash.core.database import write_transaction
 from lestash.core.objectives import ObjectiveError, Thing
 from pydantic import BaseModel
 
@@ -126,10 +127,10 @@ def create_objective(body: ObjectiveCreate):
     """A new objective: active, version 1 of its statement, nothing serving it yet."""
     with get_db() as conn:
         try:
-            objective_id = core.create(conn, body.statement)
+            with write_transaction(conn):
+                objective_id = core.create(conn, body.statement)
         except ObjectiveError as e:
             raise HTTPException(status_code=422, detail=str(e)) from None
-        conn.commit()
         return _get(conn, objective_id)
 
 
@@ -145,14 +146,13 @@ def change_objective(objective_id: int, body: ObjectiveChange):
     with get_db() as conn:
         _get(conn, objective_id)
         try:
-            if body.statement is not None:
-                core.revise(conn, objective_id, body.statement, body.reason)
-            if body.state is not None:
-                core.set_state(conn, objective_id, body.state, body.reason)
+            with write_transaction(conn):
+                if body.statement is not None:
+                    core.revise(conn, objective_id, body.statement, body.reason)
+                if body.state is not None:
+                    core.set_state(conn, objective_id, body.state, body.reason)
         except ObjectiveError as e:
-            conn.rollback()
             raise HTTPException(status_code=422, detail=str(e)) from None
-        conn.commit()
         return _get(conn, objective_id)
 
 
@@ -163,11 +163,11 @@ def set_link(objective_id: int, body: LinkSet):
     with get_db() as conn:
         _get(conn, objective_id)
         try:
-            core.set_link(conn, objective_id, thing, landmark=body.landmark, reason=body.reason)
+            # The lock first: the link is read, then written, with no other write between
+            with write_transaction(conn):
+                core.set_link(conn, objective_id, thing, landmark=body.landmark, reason=body.reason)
         except ObjectiveError as e:
-            conn.rollback()
             raise HTTPException(status_code=422, detail=str(e)) from None
-        conn.commit()
         return _get(conn, objective_id)
 
 
@@ -182,8 +182,8 @@ def remove_link(
     thing = _thing(item_id, collection_id)
     with get_db() as conn:
         _get(conn, objective_id)
-        core.remove_link(conn, objective_id, thing, reason)
-        conn.commit()
+        with write_transaction(conn):
+            core.remove_link(conn, objective_id, thing, reason)
         return _get(conn, objective_id)
 
 

@@ -10,7 +10,7 @@ import typer
 from rich.table import Table
 
 from lestash.core import objectives as core
-from lestash.core.database import get_connection
+from lestash.core.database import get_connection, write_transaction
 from lestash.core.logging import get_console
 from lestash.core.objectives import ObjectiveError, Thing
 
@@ -66,12 +66,11 @@ def list_cmd(
 @app.command("add")
 def add_cmd(statement: Annotated[str, typer.Argument(help="The objective, in your words")]) -> None:
     """Add an objective: active, with nothing serving it yet."""
-    with get_connection() as conn:
+    with get_connection() as conn, write_transaction(conn):
         try:
             objective_id = core.create(conn, statement)
         except ObjectiveError as e:
             _fail(e)
-        conn.commit()
     console.print(f"Objective {objective_id} added.")
 
 
@@ -113,12 +112,11 @@ def revise_cmd(
     reason: ReasonOpt = None,
 ) -> None:
     """Revise the statement: a new version, with the old one kept in history."""
-    with get_connection() as conn:
+    with get_connection() as conn, write_transaction(conn):
         try:
             changed = core.revise(conn, objective_id, statement, reason)
         except ObjectiveError as e:
             _fail(e)
-        conn.commit()
     console.print("Revised." if changed else "[dim]The same statement: nothing changed.[/dim]")
 
 
@@ -129,12 +127,11 @@ def state_cmd(
     reason: ReasonOpt = None,
 ) -> None:
     """Move an objective to any state."""
-    with get_connection() as conn:
+    with get_connection() as conn, write_transaction(conn):
         try:
             changed = core.set_state(conn, objective_id, state, reason)
         except ObjectiveError as e:
             _fail(e)
-        conn.commit()
     console.print(f"Now {state}." if changed else f"[dim]Already {state}.[/dim]")
 
 
@@ -153,12 +150,11 @@ def link_cmd(
 ) -> None:
     """Link an item or collection that serves the objective, or set an item's landmark role."""
     thing = _thing(item, collection)
-    with get_connection() as conn:
+    with get_connection() as conn, write_transaction(conn):
         try:
             changed = core.set_link(conn, objective_id, thing, landmark=landmark, reason=reason)
         except ObjectiveError as e:
             _fail(e)
-        conn.commit()
     console.print("Linked." if changed else "[dim]Already linked so: nothing changed.[/dim]")
 
 
@@ -171,12 +167,11 @@ def unlink_cmd(
 ) -> None:
     """Remove an item's or collection's link to the objective."""
     thing = _thing(item, collection)
-    with get_connection() as conn:
+    with get_connection() as conn, write_transaction(conn):
         try:
             changed = core.remove_link(conn, objective_id, thing, reason)
         except ObjectiveError as e:
             _fail(e)
-        conn.commit()
     console.print("Unlinked." if changed else "[dim]It wasn't linked: nothing changed.[/dim]")
 
 
