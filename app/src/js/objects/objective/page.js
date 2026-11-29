@@ -84,11 +84,11 @@ export async function drawObjective(id, container, { toast }) {
     ]);
   } catch (e) {
     if (location.pathname === here) {
-      container.innerHTML = `<div class="empty-state" style="padding:2rem">Objective not found: ${escHtml(e.message)}</div>`;
+      container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this objective: ${escHtml(e.message)}</div>`;
     }
-    return { failed: true };
+    return;
   }
-  if (location.pathname !== here) return {};
+  if (location.pathname !== here) return;
   const redraw = () => drawObjective(id, container, { toast });
   const change = async (path, init, done) => {
     try {
@@ -211,5 +211,4 @@ export async function drawObjective(id, container, { toast }) {
       setLink(body, landmark ? 'Added as a landmark' : 'Added');
     });
   }
-  return {};
 }

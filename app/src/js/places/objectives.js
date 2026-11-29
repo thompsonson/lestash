@@ -39,7 +39,7 @@ async function drawList(toast) {
     all = await api('/api/objectives');
   } catch (e) {
     box.innerHTML = `<div class="empty-state">Could not load objectives: ${escHtml(e.message)}</div>`;
-    return { failed: true };
+    return;
   }
   if (location.pathname !== '/objectives') return;
   box.innerHTML = all.length ? '' : '<div class="empty-state">No objectives yet. Add one above.</div>';
@@ -61,23 +61,13 @@ async function drawList(toast) {
   }
 }
 
-// The address whose load failed, for reconnect to draw again; null when none did
-let failedAt = null;
-export const failedObjectivesPath = () => failedAt;
-
-async function drawn(path, draw) {
-  const result = await draw();
-  if (location.pathname === path) failedAt = result && result.failed ? path : null;
-}
-
 export function startObjectives(show, toast) {
   route(/^\/objectives$/, () => {
     show('tab-objectives', 'objectives');
-    return drawn('/objectives', () => drawList(toast));
+    return drawList(toast);
   });
   route(/^\/objectives\/(\d+)$/, ([, id]) => {
     show('item-view', 'objectives');
-    const container = document.getElementById('item-view-content');
-    return drawn(`/objectives/${id}`, () => drawObjective(id, container, { toast }));
+    return drawObjective(id, document.getElementById('item-view-content'), { toast });
   });
 }
