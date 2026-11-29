@@ -529,6 +529,17 @@ def import_from_drive(body: DriveImportRequest):
                     errors=import_errors,
                 )
             )
+        except HTTPException as e:
+            # Not the download: the file store failed (#443)
+            results.append(
+                ImportResponse(
+                    status="error",
+                    source_type="unknown",
+                    items_added=0,
+                    items_updated=0,
+                    errors=[str(e.detail)],
+                )
+            )
         except ValueError as e:
             results.append(
                 ImportResponse(

@@ -369,7 +369,8 @@ def store_content_blocks(items: list[ItemCreate], store: BlobStore) -> list[Blob
         if not isinstance(blocks, list):
             logger.warning("Skipping content blocks that are not a list: %s", item.source_id)
             continue
-        data = json.dumps(blocks, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        # ASCII, so any text encodes: a block can hold a lone surrogate, which UTF-8 can't
+        data = json.dumps(blocks, sort_keys=True, separators=(",", ":"))
         blob = store.put_stream(io.BytesIO(data.encode()))
         item.metadata["content_blocks"] = {
             "sha256": blob.sha256,

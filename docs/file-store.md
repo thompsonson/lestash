@@ -85,7 +85,7 @@ W2 (#217): one store for every file LeStash keeps.
 ## As built (#443): Claude message blocks
 
 - Each message in a Claude data export has content blocks: text, thinking, tool use and tool results. The import puts each message's blocks in the store as one JSON file.
-- The file holds the blocks as the export gives them, written the same way each time, so the same blocks are the same file: a newer export adds a file only for a message whose blocks changed.
+- The file holds the blocks as the export gives them, written the same way each time and as ASCII JSON (a block can hold a lone surrogate, which UTF-8 cannot encode), so the same blocks are the same file: a newer export adds a file only for a message whose blocks changed.
 - The item's metadata names it: `content_blocks` with `sha256`, `size` and `count`; the `blobs` row has type `application/json`. The blocks never go in the row.
 - The item's text is the message's `text` blocks, joined as Claude joins them. Its `text` field also holds thinking and a placeholder per tool call, so it is used only for a message with no blocks.
-- On a copy of the live database, from the November export: 19,473 files (197 MB), 655 messages with no text now kept, and 20,085 history rows, one per Claude item already held; a second import changed nothing.
+- On a copy of the live database, from the November export: 19,436 files (203 MB), 655 messages with no text now kept, and 20,085 history rows, one per Claude item already held; a second import changed nothing.

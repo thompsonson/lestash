@@ -374,3 +374,13 @@ def test_the_same_blocks_are_the_same_file(tmp_path):
     assert [b.new for b in store_content_blocks(first, store)] == [True, True, True]
     assert [b.new for b in store_content_blocks(again, store)] == [False, False, False]
     assert _by_id(first)["m3"].metadata == _by_id(again)["m3"].metadata
+
+
+def test_blocks_with_a_lone_surrogate_are_stored(tmp_path):
+    """json.loads accepts an escaped lone surrogate, which UTF-8 can't encode."""
+    msg = _message("m1", "human", "x")
+    msg["content"] = [{"type": "text", "text": "bad \ud800 char"}]
+    items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [msg]}]))
+    store = BlobStore(tmp_path)
+    [blob] = store_content_blocks(items, store)
+    assert json.loads(store.path(blob.sha256).read_text())[0]["text"] == "bad \ud800 char"
