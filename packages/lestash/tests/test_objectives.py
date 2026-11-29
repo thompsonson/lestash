@@ -338,12 +338,12 @@ def test_a_failed_merge_changes_nothing(test_db) -> None:
 
 
 def test_revising_makes_a_new_version_with_the_current_stance(conn) -> None:
-    o = core.create(conn, "  define all possible minds  ")
-    assert core.get(conn, o).statement == "define all possible minds"
-    core.revise(conn, o, "formally define all possible minds")
+    o = core.create(conn, "  read the ontology papers  ")
+    assert core.get(conn, o).statement == "read the ontology papers"
+    core.revise(conn, o, "read the ontology papers in order")
     got = core.get(conn, o)
     assert (got.version, got.stance, got.state) == (2, "current", "active")
-    assert core.history(conn, o)[0].statement == "define all possible minds"
+    assert core.history(conn, o)[0].statement == "read the ontology papers"
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("UPDATE objectives SET stance = 'paused' WHERE id = ?", (o,))
     with pytest.raises(ObjectiveError):

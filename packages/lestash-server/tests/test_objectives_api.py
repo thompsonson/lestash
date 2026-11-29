@@ -14,7 +14,7 @@ def _ids(test_config) -> tuple[int, int, int]:
 
 def test_an_objective_from_creation_to_history(client, test_config) -> None:
     item, _, collection = _ids(test_config)
-    r = client.post("/api/objectives", json={"statement": "define all possible minds"})
+    r = client.post("/api/objectives", json={"statement": "read the ontology papers"})
     assert r.status_code == 201
     o = r.json()
     assert (o["state"], o["version"], o["stance"], o["links"]) == ("active", 1, "current", [])
@@ -31,7 +31,7 @@ def test_an_objective_from_creation_to_history(client, test_config) -> None:
 
     r = client.patch(
         f"/api/objectives/{o['id']}",
-        json={"statement": "formally define all possible minds", "state": "faded"},
+        json={"statement": "read the ontology papers in order", "state": "faded"},
     )
     assert (r.json()["version"], r.json()["state"]) == (2, "faded")
 
