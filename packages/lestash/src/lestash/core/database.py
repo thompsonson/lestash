@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Current schema version - increment when adding migrations
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 
 # Base schema (version 0) - applied to new databases
 SCHEMA = """
@@ -873,6 +873,78 @@ MIGRATIONS = [
         "Store item metadata with its keys sorted (#441)",
         # Run in apply_migrations (_migrate_41): see dump_metadata.
         "",
+    ),
+    (
+        42,
+        "Add objectives: what you aim at, and the items and collections that serve it",
+        # docs/content-and-activity-ontology-design.md, "Objectives". Model: atomicguard
+        # docs/design/models/lestash/objectives/ at e592dfa. Every change goes through
+        # core/objectives.py, which saves the old record first.
+        """
+        CREATE TABLE IF NOT EXISTS objectives (
+            id INTEGER PRIMARY KEY,
+            statement TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            stance TEXT NOT NULL DEFAULT 'current' CHECK (stance IN ('current')),
+            state TEXT NOT NULL DEFAULT 'active'
+                CHECK (state IN ('active', 'faded', 'reached', 'discarded')),
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        -- What serves an objective: an item or a collection, one link each. Only an
+        -- item's link can be a landmark. RESTRICT: an item leaves only by a merge,
+        -- which moves its links first, and collections are not deleted
+        CREATE TABLE IF NOT EXISTS objective_links (
+            id INTEGER PRIMARY KEY,
+            objective_id INTEGER NOT NULL REFERENCES objectives(id),
+            item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT,
+            collection_id INTEGER REFERENCES collections(id) ON DELETE RESTRICT,
+            landmark INTEGER NOT NULL DEFAULT 0 CHECK (landmark IN (0, 1)),
+            added_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK ((item_id IS NULL) != (collection_id IS NULL)),
+            CHECK (landmark = 0 OR item_id IS NOT NULL)
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_objective_links_item
+            ON objective_links(objective_id, item_id) WHERE item_id IS NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_objective_links_collection
+            ON objective_links(objective_id, collection_id) WHERE collection_id IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS idx_objective_links_by_item ON objective_links(item_id);
+        CREATE INDEX IF NOT EXISTS idx_objective_links_by_collection
+            ON objective_links(collection_id);
+
+        -- The whole record before each change: statement, stance, state and links
+        CREATE TABLE IF NOT EXISTS objective_history (
+            id INTEGER PRIMARY KEY,
+            objective_id INTEGER NOT NULL REFERENCES objectives(id),
+            statement_old TEXT NOT NULL,
+            version_old INTEGER NOT NULL,
+            stance_old TEXT NOT NULL,
+            state_old TEXT NOT NULL,
+            links_old TEXT NOT NULL,
+            changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            change_reason TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_objective_history_objective
+            ON objective_history(objective_id);
+
+        -- Objectives are never deleted, and their history only grows
+        CREATE TRIGGER IF NOT EXISTS objectives_never_deleted
+        BEFORE DELETE ON objectives
+        BEGIN
+            SELECT RAISE(ABORT, 'objectives are never deleted');
+        END;
+        CREATE TRIGGER IF NOT EXISTS objective_history_no_update
+        BEFORE UPDATE ON objective_history
+        BEGIN
+            SELECT RAISE(ABORT, 'objective history only grows');
+        END;
+        CREATE TRIGGER IF NOT EXISTS objective_history_no_delete
+        BEFORE DELETE ON objective_history
+        BEGIN
+            SELECT RAISE(ABORT, 'objective history only grows');
+        END;
+        """,
     ),
 ]
 

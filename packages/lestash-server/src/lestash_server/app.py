@@ -17,6 +17,7 @@ from lestash_server.routes import (
     items,
     library,
     media,
+    objectives,
     people,
     profiles,
     sources,
@@ -74,6 +75,7 @@ def create_app(static_dir: str | None = None) -> FastAPI:
     app.include_router(voice.router)
     app.include_router(collections.router)
     app.include_router(themes.router)
+    app.include_router(objectives.router)
     app.include_router(embeddings.router)
     app.include_router(media.router)
     app.include_router(enrich.router)

@@ -159,15 +159,8 @@ def update_collection(collection_id: int, body: CollectionCreate):
         )
 
 
-@router.delete("/{collection_id}", status_code=204)
-def delete_collection(collection_id: int):
-    """Delete a collection (items are not deleted)."""
-    with get_db() as conn:
-        row = conn.execute("SELECT id FROM collections WHERE id = ?", (collection_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Collection not found")
-        conn.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
-        conn.commit()
+# No route deletes a collection: deleting one is not an option for now. A collection
+# that serves an objective can't be deleted at all (objective_links, migration 42).
 
 
 @router.post("/{collection_id}/items", response_model=CollectionResponse, status_code=201)
