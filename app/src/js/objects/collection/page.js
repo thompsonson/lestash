@@ -5,6 +5,7 @@
 import { api } from '../../api.js';
 import { escHtml, dateText } from '../../util.js';
 import { renderCard } from '../item/card.js';
+import { servesSectionHtml, loadServes } from '../objective/serves.js';
 
 // SQLite writes UTC without a zone; read it as UTC
 function utc(text) {
@@ -32,9 +33,11 @@ export function renderCollectionPage(container, detail, { toast, reload }) {
   let html = `<div class="item-view-title">${escHtml(detail.name)}</div>`;
   if (detail.description) html += `<div class="item-view-meta">${escHtml(detail.description)}</div>`;
   html += koboPanel(detail);
+  html += servesSectionHtml('collection', detail.id);
   html += `<div class="item-view-children-title">${detail.items.length} items, in reading order</div>`;
   html += '<ol class="collection-items" id="collection-items-list"></ol>';
   container.innerHTML = html;
+  loadServes('collection', detail.id, toast);
 
   container.querySelector('#collection-kobo-switch').addEventListener('change', async (e) => {
     try {

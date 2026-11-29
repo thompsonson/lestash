@@ -1075,3 +1075,25 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .t-due { background: var(--surface); border-left: 3px solid var(--warn); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.6rem 0.7rem; margin: 0 0 0.6rem; font-size: 0.85rem; }
 .t-due-acts { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.45rem; font-size: 0.8rem; }
 .kind-import { --k: var(--ok); }
+
+/* Objectives (#450): the state control, the landmark star, history rows */
+.objective-states { margin: 0.5rem 0 0.75rem; }
+.objective-tag { font-size: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0 0.4rem; }
+.objective-search input { flex: 1; min-width: 0; width: 100%; }
+.objective-state-active { border-color: var(--accent); color: var(--accent-text); }
+.objective-state-faded, .objective-state-discarded { color: var(--muted); }
+.objective-state-reached { border-color: var(--ok); color: var(--ok); }
+.objective-kind { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
+.objective-link .collection-moves button[aria-pressed="true"] { color: var(--c-yellow); }
+.objective-revise-form textarea { width: 100%; box-sizing: border-box; }
+.objective-picker-results { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
+.objective-picker-selected { font-size: 0.8rem; color: var(--accent-text); margin-top: 0.25rem; }
+.objective-history { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.35rem; }
+.objective-history summary { cursor: pointer; }
+.objective-record { font-size: 0.8rem; margin: 0.25rem 0 0 1rem; }
+.objective-history-section > summary { cursor: pointer; }
+.link-btn { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; text-decoration: underline; }
+.serves-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.2rem 0; }
+.serves-row a { min-width: 0; overflow-wrap: anywhere; }
+.landmark-badge { color: var(--c-yellow); border-color: var(--c-yellow); }
+.objective-new input { flex: 1; min-width: 0; }

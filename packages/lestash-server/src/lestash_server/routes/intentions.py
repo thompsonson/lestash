@@ -116,10 +116,17 @@ def _thing(item_id: int | None, collection_id: int | None) -> Thing:
 
 
 @router.get("", response_model=list[IntentionResponse])
-def list_intentions(state: StateName | None = None):
-    """Every intention, or those in one state; most recently changed first."""
+def list_intentions(
+    state: StateName | None = None, item_id: int | None = None, collection_id: int | None = None
+):
+    """Every intention, or those in one state; most recently changed first. With item_id
+    or collection_id, only the intentions that thing serves."""
     with get_db() as conn:
-        return [_response(conn, o) for o in core.list_intentions(conn, state)]
+        found = core.list_intentions(conn, state)
+        if item_id is not None or collection_id is not None:
+            serves = {o for o, _ in core.serving(conn, _thing(item_id, collection_id))}
+            found = [o for o in found if o.id in serves]
+        return [_response(conn, o) for o in found]
 
 
 @router.post("", response_model=IntentionResponse, status_code=201)
