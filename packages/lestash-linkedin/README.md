@@ -135,6 +135,8 @@ lestash linkedin backfill-parents
 
 The backfill matches `metadata.reacted_to` / `metadata.commented_on` URNs against parent posts by `metadata.post_id` or `source_id`. Items whose parent post is not in the database are left unchanged.
 
+It deletes nothing. PARTIAL_UPDATE events, such as an edited comment or a changed reaction, are kept: each records a change (#244, #444).
+
 Future syncs (`lestash sources sync`, `lestash linkedin fetch --changelog`) automatically resolve parent references for new items, so this command only needs to be run once for existing data.
 
 ## Display Enhancements
