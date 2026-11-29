@@ -73,6 +73,8 @@ function collectionCard(link) {
 
 export async function drawObjective(id, container, { toast }) {
   const here = `/objectives/${id}`;
+  // A redraw after a change may come once you've gone elsewhere: leave that page be
+  if (location.pathname !== here) return;
   container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
   let o, landmarks, items, history;
   try {
