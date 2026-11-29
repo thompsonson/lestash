@@ -183,7 +183,14 @@ def _store_blocks(items):
     since it is file work (#401, #443)."""
     if not any(i.metadata and BLOCKS_KEY in i.metadata for i in items):
         return []
-    return store_content_blocks(items, BlobStore(store_root(get_config())))
+    try:
+        return store_content_blocks(items, BlobStore(store_root(get_config())))
+    except OSError as e:
+        # Nothing is written yet: the import stops whole rather than keep messages
+        # whose blocks are lost
+        raise HTTPException(
+            status_code=500, detail=f"Could not store the messages' content blocks: {e}"
+        ) from None
 
 
 def _record_blobs(conn, blobs):

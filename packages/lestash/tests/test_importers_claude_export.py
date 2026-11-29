@@ -320,17 +320,20 @@ def test_an_empty_conversations_file_beside_other_json_is_not_claimed():
 # ── Blocks, branches and the text (#443) ──────────────────────────────────────
 
 
-def test_the_text_is_the_text_blocks_joined_without_thinking_or_tool_placeholders():
-    flattened = "hmm\n```\nThis block is not supported on your current device yet.\n```\n\nHi there"
-    msg = _message("m1", "assistant", flattened)
+def test_the_text_is_the_text_blocks_without_thinking_or_tool_placeholders():
+    placeholder = "\n```\nThis block is not supported on your current device yet.\n```\n\n"
+    msg = _message("m1", "assistant", "hmm" + "Let me search." + placeholder + "Found it.")
     msg["content"] = [
         {"type": "thinking", "thinking": "hmm"},
-        {"type": "text", "text": "Hi "},
+        {"type": "text", "text": "Let me "},
+        {"type": "text", "text": "search."},
         {"type": "tool_use", "name": "search"},
-        {"type": "text", "text": "there"},
+        {"type": "tool_result", "name": "search", "content": []},
+        {"type": "text", "text": "Found it."},
     ]
     items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [msg]}]))
-    assert _by_id(items)["m1"].content == "Hi there"
+    # Adjacent blocks join as Claude joins them; after a tool call, a new paragraph
+    assert _by_id(items)["m1"].content == "Let me search.\n\nFound it."
 
 
 def test_an_export_without_blocks_keeps_its_text():

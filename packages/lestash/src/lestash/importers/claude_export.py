@@ -180,13 +180,29 @@ def _blocks(message: dict) -> list[dict] | None:
 
 
 def _text(message: dict) -> str:
-    """The message's `text` blocks, joined with nothing between them, as Claude joins them
-    into the message's `text` field. That field also holds its thinking, unmarked, and a
-    placeholder for each tool call, so it is used only when a message has no blocks."""
+    """The message's `text` blocks. Adjacent ones are joined with nothing between them, as
+    Claude joins them; text after thinking or a tool call starts a new paragraph, where
+    Claude's own rendering put a placeholder, so the sentences don't run together.
+
+    The export's `text` field also holds the thinking, unmarked, and a placeholder for
+    each tool call, so it is used only when a message has no blocks.
+    """
     blocks = _blocks(message)
     if not blocks:
         return message.get("text") or ""
-    return "".join(b.get("text") or "" for b in blocks if b.get("type") == "text")
+    parts: list[str] = []
+    after_other = False
+    for block in blocks:
+        if block.get("type") != "text":
+            after_other = True
+            continue
+        text = block.get("text") or ""
+        if parts and after_other and text:
+            parts.append("\n\n")
+        if text:
+            parts.append(text)
+            after_other = False
+    return "".join(parts)
 
 
 def _conversation(conversation: dict) -> list[ItemCreate]:
@@ -350,6 +366,9 @@ def store_content_blocks(items: list[ItemCreate], store: BlobStore) -> list[Blob
         if not item.metadata or BLOCKS_KEY not in item.metadata:
             continue
         blocks = item.metadata.pop(BLOCKS_KEY)
+        if not isinstance(blocks, list):
+            logger.warning("Skipping content blocks that are not a list: %s", item.source_id)
+            continue
         data = json.dumps(blocks, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         blob = store.put_stream(io.BytesIO(data.encode()))
         item.metadata["content_blocks"] = {

@@ -160,3 +160,24 @@ def test_message_blocks_go_to_the_file_store_not_the_row(client, test_config):
     assert tuple(recorded) == (named["size"], "application/json")
     stored = BlobStore(store_root(test_config)).path(named["sha256"])
     assert json.loads(stored.read_text())[0] == {"type": "thinking", "thinking": "thinking"}
+
+
+def test_an_import_whose_blocks_cannot_be_stored_writes_nothing(client, test_config, monkeypatch):
+    from lestash.core.blobs import BlobStore
+
+    def fail(self, stream):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(BlobStore, "put_stream", fail)
+    message = {"uuid": "m", "content": [{"type": "text", "text": "Hi"}], "sender": "human"}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        conversation = {"uuid": "c", "name": "C", "chat_messages": [message]}
+        zf.writestr("conversations.json", json.dumps([conversation]))
+    resp = client.post(
+        "/api/import", files={"file": ("conversations-000.zip", buf, "application/zip")}
+    )
+    assert resp.status_code == 500 and "disk full" in resp.json()["detail"]
+    with get_connection(test_config) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM items WHERE source_type = 'claude'")
+        assert count.fetchone()[0] == 0
