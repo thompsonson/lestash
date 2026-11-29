@@ -1464,6 +1464,30 @@ def write_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     conn.commit()
 
 
+def _use_wal(conn: sqlite3.Connection) -> None:
+    """Put the database in WAL mode, if it isn't already.
+
+    Setting the journal mode can fail with "database is locked" at once, without
+    waiting for the busy timeout. That happens while another connection that is
+    opening the same file holds its lock (#434). So the setting is tried again until
+    the busy timeout passes. A database already in WAL mode, the usual case, isn't
+    set again.
+    """
+    deadline = time.monotonic() + BUSY_TIMEOUT_S
+    delay = 0.01
+    while True:
+        try:
+            if str(conn.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal":
+                return
+            conn.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 0.5)
+
+
 @contextmanager
 def get_connection(config: Config | None = None) -> Iterator[sqlite3.Connection]:
     """Get a database connection.
@@ -1477,7 +1501,7 @@ def get_connection(config: Config | None = None) -> Iterator[sqlite3.Connection]
     conn = sqlite3.connect(db_path, timeout=BUSY_TIMEOUT_S)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    _use_wal(conn)
 
     # Apply any pending migrations
     current_version = get_schema_version(conn)
