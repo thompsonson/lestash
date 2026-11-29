@@ -120,3 +120,64 @@ def test_a_part_with_nothing_to_import_says_why(client) -> None:
     )
     assert resp.status_code == 400
     assert "#437" in resp.json()["detail"]
+
+
+def test_message_blocks_go_to_the_file_store_not_the_row(client, test_config):
+    """#443: each message's blocks are one JSON file in the store, named in its metadata."""
+    from lestash.core.blobs import BlobStore, store_root
+
+    message = {
+        "uuid": "msg-b",
+        "text": "thinking\nHello",
+        "content": [
+            {"type": "thinking", "thinking": "thinking"},
+            {"type": "text", "text": "Hello"},
+        ],
+        "sender": "assistant",
+        "created_at": "2026-03-01T10:00:00Z",
+        "parent_message_uuid": "msg-a",
+    }
+    conversation = {"uuid": "conv-b", "name": "B", "summary": "", "chat_messages": [message]}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("conversations.json", json.dumps([conversation]))
+    resp = client.post(
+        "/api/import", files={"file": ("conversations-000.zip", buf, "application/zip")}
+    )
+    assert resp.status_code == 200, resp.text
+
+    with get_connection(test_config) as conn:
+        content, raw = conn.execute(
+            "SELECT content, metadata FROM items WHERE source_id = 'msg-b'"
+        ).fetchone()
+        metadata = json.loads(raw)
+        named = metadata["content_blocks"]
+        recorded = conn.execute(
+            "SELECT size, mime_type FROM blobs WHERE sha256 = ?", (named["sha256"],)
+        ).fetchone()
+    assert content == "Hello"
+    assert "_content_blocks" not in metadata and metadata["parent_message_uuid"] == "msg-a"
+    assert tuple(recorded) == (named["size"], "application/json")
+    stored = BlobStore(store_root(test_config)).path(named["sha256"])
+    assert json.loads(stored.read_text())[0] == {"type": "thinking", "thinking": "thinking"}
+
+
+def test_an_import_whose_blocks_cannot_be_stored_writes_nothing(client, test_config, monkeypatch):
+    from lestash.core.blobs import BlobStore
+
+    def fail(self, stream):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(BlobStore, "put_stream", fail)
+    message = {"uuid": "m", "content": [{"type": "text", "text": "Hi"}], "sender": "human"}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        conversation = {"uuid": "c", "name": "C", "chat_messages": [message]}
+        zf.writestr("conversations.json", json.dumps([conversation]))
+    resp = client.post(
+        "/api/import", files={"file": ("conversations-000.zip", buf, "application/zip")}
+    )
+    assert resp.status_code == 500 and "disk full" in resp.json()["detail"]
+    with get_connection(test_config) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM items WHERE source_type = 'claude'")
+        assert count.fetchone()[0] == 0

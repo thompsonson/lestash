@@ -5,9 +5,10 @@ import json
 import zipfile
 
 import pytest
+from lestash.core.blobs import BlobStore
 from lestash.core.database import get_connection
 from lestash.importers import parse_zip
-from lestash.importers.claude_export import NothingToImport
+from lestash.importers.claude_export import NothingToImport, store_content_blocks
 
 CONV = "c0000000-0000-4000-8000-000000000001"
 PROJECT = "p0000000-0000-4000-8000-000000000001"
@@ -52,7 +53,8 @@ CONVERSATION = {
     "account": {"uuid": "u1"},
     "chat_messages": [
         _message("m1", "human", LONG),
-        # A turn of tool calls only has no text: it is left out
+        # A turn of tool calls only has no text: it is kept, so the reply after it
+        # stays in order (#443)
         _message("m2", "assistant", "", content=[{"type": "tool_use", "name": "search"}]),
         _message(
             "m3",
@@ -80,7 +82,7 @@ def test_a_conversation_is_a_parent_with_its_messages_as_children():
     items, kind = parse_zip(_export([CONVERSATION]))
     assert kind == "claude"
     found = _by_id(items)
-    assert list(found) == [CONV, "m1", "m3"]
+    assert list(found) == [CONV, "m1", "m2", "m3"]
 
     conv = found[CONV]
     assert (conv.source_type, conv.title, conv.is_own_content) == ("claude", "HTN planning", True)
@@ -88,20 +90,37 @@ def test_a_conversation_is_a_parent_with_its_messages_as_children():
     assert conv.content == LONG[:200]
     assert conv.metadata == {
         "source": "export",
+        "updated_at": "2026-03-01T10:05:00.000000Z",
         "message_count": 3,
         "has_attachments": True,
         "has_files": True,
     }
 
-    mine, reply = found["m1"], found["m3"]
+    mine, tools, reply = found["m1"], found["m2"], found["m3"]
     assert mine.title == LONG[:80] + "..."
     assert (mine.is_own_content, mine.author) == (True, None)
-    assert mine.metadata == {"sender": "human", "_parent_source_id": CONV}
+    assert mine.metadata == {
+        "sender": "human",
+        "_parent_source_id": CONV,
+        "updated_at": "2026-03-01T10:00:00.000000Z",
+        "_content_blocks": [{"type": "text", "text": LONG}],
+    }
+    assert (tools.title, tools.content) == (None, "(no text)")
+    assert tools.metadata["_content_blocks"] == [{"type": "tool_use", "name": "search"}]
     assert reply.title is None and reply.is_own_content is False
     assert reply.metadata == {
         "sender": "assistant",
         "_parent_source_id": CONV,
-        "attachments": [{"file_name": "notes.txt", "file_size": 12, "file_type": "text/plain"}],
+        "updated_at": "2026-03-01T10:00:00.000000Z",
+        "_content_blocks": [{"type": "text", "text": "HTN planning decomposes tasks."}],
+        "attachments": [
+            {
+                "file_name": "notes.txt",
+                "file_size": 12,
+                "file_type": "text/plain",
+                "extracted_content": "secret",
+            }
+        ],
         "files": ["diagram.png"],
     }
     assert reply.created_at.isoformat() == "2026-03-01T10:00:00+00:00"
@@ -115,7 +134,10 @@ def test_a_summary_is_the_conversation_content():
 def test_a_conversation_with_nothing_to_read():
     empty = {**CONVERSATION, "name": "", "chat_messages": [_message("m9", "human", "")]}
     items, _ = parse_zip(_export([empty]))
-    assert [(i.title, i.content) for i in items] == [("", "(empty conversation)")]
+    assert [(i.title, i.content) for i in items] == [
+        ("", "(empty conversation)"),
+        (None, "(no text)"),
+    ]
 
 
 def test_a_message_with_its_text_only_in_content_blocks():
@@ -210,7 +232,10 @@ def test_importing_an_export_again_adds_no_copies(test_db):
             "SELECT i.source_id, p.source_id FROM items i LEFT JOIN items p ON p.id = i.parent_id"
             " WHERE i.source_type = 'claude' ORDER BY i.id"
         ).fetchall()
-    assert [tuple(r) for r in rows] == [(CONV, None), ("m1", CONV), ("m3", CONV)]
+    assert [tuple(r) for r in rows] == [(CONV, None), ("m1", CONV), ("m2", CONV), ("m3", CONV)]
+    with get_connection(test_db) as conn:
+        stored = conn.execute("SELECT metadata FROM items WHERE source_id = 'm3'").fetchone()[0]
+    assert "_content_blocks" not in stored  # never in the row, even without the file store
 
 
 # ── The split export (November 2026): one ZIP per part ─────────────────────────
@@ -227,7 +252,7 @@ def _part(files: dict[str, object]) -> bytes:
 def test_a_conversations_part_alone():
     items, kind = parse_zip(_part({"conversations.json": [CONVERSATION]}))
     assert kind == "claude"
-    assert [i.source_id for i in items] == [CONV, "m1", "m3"]
+    assert [i.source_id for i in items] == [CONV, "m1", "m2", "m3"]
 
 
 def test_a_projects_part_holds_one_file_per_project():
@@ -278,7 +303,7 @@ def test_look_alike_folders_from_elsewhere_are_left_to_the_other_importers():
 def test_a_memories_file_of_the_wrong_shape_imports_nothing_from_it():
     memories = [{"conversations_memory": 42, "project_memories": "not an object"}]
     items, _ = parse_zip(_part({"conversations.json": [CONVERSATION], "memories.json": memories}))
-    assert [i.source_id for i in items] == [CONV, "m1", "m3"]
+    assert [i.source_id for i in items] == [CONV, "m1", "m2", "m3"]
 
 
 def test_an_empty_export_is_an_import_of_nothing():
@@ -290,3 +315,72 @@ def test_an_empty_conversations_file_beside_other_json_is_not_claimed():
     note = [{"source_type": "note", "source_id": "n1", "content": "kept"}]
     items, kind = parse_zip(_part({"conversations.json": [], "notes.json": note}))
     assert kind == "json" and [i.source_id for i in items] == ["n1"]
+
+
+# ── Blocks, branches and the text (#443) ──────────────────────────────────────
+
+
+def test_the_text_is_the_text_blocks_without_thinking_or_tool_placeholders():
+    placeholder = "\n```\nThis block is not supported on your current device yet.\n```\n\n"
+    msg = _message("m1", "assistant", "hmm" + "Let me search." + placeholder + "Found it.")
+    msg["content"] = [
+        {"type": "thinking", "thinking": "hmm"},
+        {"type": "text", "text": "Let me "},
+        {"type": "text", "text": "search."},
+        {"type": "tool_use", "name": "search"},
+        {"type": "tool_result", "name": "search", "content": []},
+        {"type": "text", "text": "Found it."},
+    ]
+    items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [msg]}]))
+    # Adjacent blocks join as Claude joins them; after a tool call, a new paragraph
+    assert _by_id(items)["m1"].content == "Let me search.\n\nFound it."
+
+
+def test_an_export_without_blocks_keeps_its_text():
+    msg = _message("m1", "human", "Hello")
+    del msg["content"]
+    items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [msg]}]))
+    found = _by_id(items)["m1"]
+    assert found.content == "Hello" and "_content_blocks" not in found.metadata
+
+
+def test_a_message_keeps_the_message_it_follows():
+    first = _message("m1", "human", "Q", parent_message_uuid="00000000-0000-4000-8000-000000000000")
+    branch_a = _message("m2", "assistant", "A", parent_message_uuid="m1")
+    branch_b = _message("m3", "assistant", "B", parent_message_uuid="m1")
+    items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [first, branch_a, branch_b]}]))
+    found = _by_id(items)
+    assert found["m1"].metadata["parent_message_uuid"] == "00000000-0000-4000-8000-000000000000"
+    assert [found[m].metadata["parent_message_uuid"] for m in ("m2", "m3")] == ["m1", "m1"]
+
+
+def test_blocks_go_to_the_file_store_and_the_metadata_names_the_file(tmp_path):
+    items, _ = parse_zip(_export([CONVERSATION]))
+    store = BlobStore(tmp_path)
+    blobs = store_content_blocks(items, store)
+    found = _by_id(items)
+    assert len(blobs) == 3 and "_content_blocks" not in found["m3"].metadata
+    named = found["m3"].metadata["content_blocks"]
+    assert named["count"] == 1 and named["size"] == store.path(named["sha256"]).stat().st_size
+    stored = json.loads(store.path(named["sha256"]).read_text())
+    assert stored == [{"type": "text", "text": "HTN planning decomposes tasks."}]
+    assert "content_blocks" not in found[CONV].metadata
+
+
+def test_the_same_blocks_are_the_same_file(tmp_path):
+    store = BlobStore(tmp_path)
+    first, _ = parse_zip(_export([CONVERSATION]))
+    again, _ = parse_zip(_export([CONVERSATION]))
+    assert [b.new for b in store_content_blocks(first, store)] == [True, True, True]
+    assert [b.new for b in store_content_blocks(again, store)] == [False, False, False]
+    assert _by_id(first)["m3"].metadata == _by_id(again)["m3"].metadata
+
+
+def test_blocks_with_a_lone_surrogate_are_stored(tmp_path):
+    """json.loads accepts an escaped lone surrogate, which UTF-8 can't encode."""
+    msg = _message("m1", "human", "x")
+    msg["content"] = [{"type": "text", "text": "bad \ud800 char"}]
+    items, _ = parse_zip(_export([{**CONVERSATION, "chat_messages": [msg]}]))
+    store = BlobStore(tmp_path)
+    [blob] = store_content_blocks(items, store)
+    assert json.loads(store.path(blob.sha256).read_text())[0]["text"] == "bad \ud800 char"

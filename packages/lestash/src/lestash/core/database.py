@@ -1686,7 +1686,12 @@ def upsert_item(conn: sqlite3.Connection, item: ItemCreate) -> int:
         The item ID of the inserted or updated row.
     """
 
-    metadata_json = dump_metadata(item.metadata) if item.metadata else None
+    metadata = item.metadata
+    if metadata and "_content_blocks" in metadata:
+        # A Claude message's blocks go to the file store, never the row (#443):
+        # claude_export.store_content_blocks swaps them for the file's name first
+        metadata = {k: v for k, v in metadata.items() if k != "_content_blocks"}
+    metadata_json = dump_metadata(metadata) if metadata else None
     created_at = item.created_at or datetime.now(UTC)
     pre_max = max_history_id(conn)
     conn.execute(
