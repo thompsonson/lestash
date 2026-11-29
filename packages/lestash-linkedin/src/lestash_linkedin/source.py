@@ -1440,8 +1440,11 @@ class LinkedInSource(SourcePlugin):
         ) -> None:
             """Backfill parent_id for LinkedIn reactions and comments.
 
-            Also fixes dedup issues (PARTIAL_UPDATE duplicates) and
-            populates snowflake_ts fields for cross-URN-type matching.
+            Also populates snowflake_ts fields for cross-URN-type matching.
+
+            PARTIAL_UPDATE events are kept: each records a change, such as an edited
+            comment or a changed reaction (#244). This command once deleted them,
+            with everything attached to them (#444).
             """
             from lestash.core.config import Config
             from lestash.core.database import get_connection
@@ -1451,17 +1454,6 @@ class LinkedInSource(SourcePlugin):
             config = Config.load()
             with get_connection(config) as conn:
                 if dry_run:
-                    # Count duplicates
-                    dupes = conn.execute("""
-                        SELECT COUNT(*) FROM items
-                        WHERE source_type = 'linkedin'
-                        AND json_extract(metadata, '$.method') = 'PARTIAL_UPDATE'
-                        AND json_extract(metadata, '$.resource_name')
-                            IN ('socialActions/comments', 'socialActions/likes')
-                    """).fetchone()[0]
-                    if dupes:
-                        console.print(f"  duplicates (PARTIAL_UPDATE): {dupes}")
-
                     # Count missing snowflake_ts
                     missing_ts = conn.execute("""
                         SELECT COUNT(*) FROM items
@@ -1501,20 +1493,9 @@ class LinkedInSource(SourcePlugin):
                         console.print(f"  {label}: {resolvable}/{total} resolvable")
                     console.print("\n[dim]Run without --dry-run to apply.[/dim]")
                 else:
-                    # Step 1: Remove PARTIAL_UPDATE duplicates
-                    deleted = conn.execute("""
-                        DELETE FROM items
-                        WHERE source_type = 'linkedin'
-                        AND json_extract(metadata, '$.method') = 'PARTIAL_UPDATE'
-                        AND json_extract(metadata, '$.resource_name')
-                            IN ('socialActions/comments', 'socialActions/likes')
-                    """).rowcount
-                    if deleted:
-                        console.print(f"[dim]Removed {deleted} duplicate items[/dim]")
-
                     backfill_pre_max = max_history_id(conn)
 
-                    # Step 2: Backfill snowflake_ts on posts
+                    # Step 1: Backfill snowflake_ts on posts
                     rows = conn.execute("""
                         SELECT id, json_extract(metadata, '$.post_id'), metadata
                         FROM items
@@ -1539,7 +1520,7 @@ class LinkedInSource(SourcePlugin):
                     if ts_count:
                         console.print(f"[dim]Added snowflake_ts to {ts_count} posts[/dim]")
 
-                    # Step 3: Backfill target_snowflake_ts on reactions/comments
+                    # Step 2: Backfill target_snowflake_ts on reactions/comments
                     for field in ("reacted_to", "commented_on"):
                         rows = conn.execute(
                             f"""
@@ -1564,7 +1545,7 @@ class LinkedInSource(SourcePlugin):
                     mark_recent_history(conn, backfill_pre_max, "sync")
                     conn.commit()
 
-                    # Step 4: Resolve parents
+                    # Step 3: Resolve parents
                     updated = resolve_linkedin_parents(conn)
                     console.print(f"[green]Updated {updated} items with parent_id[/green]")
 
