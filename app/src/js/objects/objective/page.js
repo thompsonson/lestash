@@ -71,11 +71,17 @@ function collectionCard(link) {
   return a;
 }
 
-export async function drawObjective(id, container, { toast }) {
+// The latest draw: an earlier one that finishes after it is dropped
+let drawing = 0;
+
+// `redraw`: after a change, the page stays as it is until the new one is ready, so
+// your place on it is kept
+export async function drawObjective(id, container, { toast, redraw = false }) {
   const here = `/objectives/${id}`;
   // A redraw after a change may come once you've gone elsewhere: leave that page be
   if (location.pathname !== here) return;
-  container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+  const mine = ++drawing;
+  if (!redraw) container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
   let o, landmarks, items, history;
   try {
     [o, landmarks, items, history] = await Promise.all([
@@ -85,24 +91,27 @@ export async function drawObjective(id, container, { toast }) {
       api(`/api/objectives/${id}/history`),
     ]);
   } catch (e) {
+    if (mine !== drawing) return;
+    if (redraw) { toast('Could not reload: ' + e.message, 'error'); return; }
     if (location.pathname === here) {
       container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this objective: ${escHtml(e.message)}</div>`;
     }
     return;
   }
-  if (location.pathname !== here) return;
-  const redraw = () => drawObjective(id, container, { toast });
+  if (mine !== drawing || location.pathname !== here) return;
+  const again = () => drawObjective(id, container, { toast, redraw: true });
   const change = async (path, init, done) => {
     try {
       await api(path, init);
       if (done) toast(done, 'ok');
-      await redraw();
+      await again();
     } catch (err) {
       toast('Failed: ' + err.message, 'error');
     }
   };
 
   const collections = o.links.filter(l => l.collection_id !== null);
+  const historyOpen = redraw && !!container.querySelector('.objective-history-section[open]');
   container.innerHTML = `
     <div class="item-view-title"><span class="kind-icon" aria-hidden="true">◎</span> <span id="objective-statement">${escHtml(o.statement)}</span></div>
     <div class="item-view-meta">Objective · version ${o.version}
@@ -135,7 +144,7 @@ export async function drawObjective(id, container, { toast }) {
         <button class="sync-btn" type="button" id="objective-add-landmark">Add as a landmark</button>
       </div>
     </div>
-    <details class="item-view-children objective-history-section">
+    <details class="item-view-children objective-history-section"${historyOpen ? ' open' : ''}>
       <summary class="item-view-children-title">History <span class="muted">· ${history.length} ${history.length === 1 ? 'change' : 'changes'}</span></summary>
       ${historyHtml(history, o)}
     </details>`;
