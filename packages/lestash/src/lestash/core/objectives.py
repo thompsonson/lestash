@@ -184,7 +184,11 @@ def set_link(
         landmark = bool(current[1]) if current is not None else False
     if current is not None and current[1] == int(landmark):
         return False
-    _save(conn, objective_id, reason or ("landmark" if landmark else "linked"))
+    if current is None:
+        default = "linked as a landmark" if landmark else "linked"
+    else:
+        default = "made a landmark" if landmark else "landmark removed"
+    _save(conn, objective_id, reason or default)
     if current is None:
         conn.execute(
             f"INSERT INTO objective_links (objective_id, {thing.column}, landmark) "

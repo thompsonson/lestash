@@ -365,3 +365,19 @@ def test_linking_again_without_a_role_keeps_the_landmark(conn) -> None:
     j = _item(conn, "b")
     assert core.set_link(conn, o, Thing(item_id=j))
     assert _links(conn, o)[("item", j)] == 0
+
+
+def test_history_names_each_link_change(conn) -> None:
+    o, i, j = core.create(conn, "o"), _item(conn, "a"), _item(conn, "b")
+    core.set_link(conn, o, Thing(item_id=i))
+    core.set_link(conn, o, Thing(item_id=i), landmark=True)
+    core.set_link(conn, o, Thing(item_id=i), landmark=False)
+    core.set_link(conn, o, Thing(item_id=j), landmark=True)
+    core.remove_link(conn, o, Thing(item_id=j))
+    assert [h.reason for h in core.history(conn, o)] == [
+        "unlinked",
+        "linked as a landmark",
+        "landmark removed",
+        "made a landmark",
+        "linked",
+    ]

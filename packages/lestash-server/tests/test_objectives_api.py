@@ -44,7 +44,7 @@ def test_an_objective_from_creation_to_history(client, test_config) -> None:
         "state: faded",
         "revised",
         "linked",
-        "landmark",
+        "linked as a landmark",
     ]
     assert history[0]["state"] == "faded" and len(history[0]["links"]) == 2
 
