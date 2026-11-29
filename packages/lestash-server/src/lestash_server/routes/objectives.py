@@ -50,11 +50,12 @@ class ObjectiveChange(BaseModel):
 
 
 class LinkSet(BaseModel):
-    """Exactly one of item_id or collection_id. Only an item can be a landmark."""
+    """Exactly one of item_id or collection_id. Only an item can be a landmark; leaving
+    landmark out keeps an existing link's role."""
 
     item_id: int | None = None
     collection_id: int | None = None
-    landmark: bool = False
+    landmark: bool | None = None
     reason: str | None = None
 
 

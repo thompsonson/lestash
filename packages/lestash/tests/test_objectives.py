@@ -355,3 +355,13 @@ def test_serving_lists_a_things_objectives(conn) -> None:
     core.set_link(conn, o1, Thing(item_id=i), landmark=True)
     core.set_link(conn, o2, Thing(item_id=i))
     assert core.serving(conn, Thing(item_id=i)) == [(o1, True), (o2, False)]
+
+
+def test_linking_again_without_a_role_keeps_the_landmark(conn) -> None:
+    o, i = core.create(conn, "o"), _item(conn, "a")
+    core.set_link(conn, o, Thing(item_id=i), landmark=True)
+    assert not core.set_link(conn, o, Thing(item_id=i))
+    assert _links(conn, o) == {("item", i): 1}
+    j = _item(conn, "b")
+    assert core.set_link(conn, o, Thing(item_id=j))
+    assert _links(conn, o)[("item", j)] == 0

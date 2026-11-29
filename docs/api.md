@@ -531,7 +531,7 @@ One objective, landmarks first. `404` if there is none.
 
 ### `PUT /api/objectives/{objective_id}/links`
 
-**Request:** `{"item_id": 12, "landmark": true, "reason": "..."}`, or `{"collection_id": 3}`. Links a thing that serves the objective, or sets whether an item is a landmark. One link per thing and objective. Only an item can be a landmark: `422` otherwise, and for a missing item or collection.
+**Request:** `{"item_id": 12, "landmark": true, "reason": "..."}`, or `{"collection_id": 3}`. Links a thing that serves the objective, or sets whether an item is a landmark. Leaving `landmark` out keeps an existing link's role; a new link is then a plain one. One link per thing and objective. Only an item can be a landmark: `422` otherwise, and for a missing item or collection.
 
 ### `DELETE /api/objectives/{objective_id}/links?item_id=12`
 

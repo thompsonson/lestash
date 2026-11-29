@@ -144,8 +144,11 @@ def link_cmd(
     item: ItemOpt = None,
     collection: CollectionOpt = None,
     landmark: Annotated[
-        bool, typer.Option("--landmark/--no-landmark", help="An item as a landmark")
-    ] = False,
+        bool | None,
+        typer.Option(
+            "--landmark/--no-landmark", help="An item as a landmark; unset keeps its role"
+        ),
+    ] = None,
     reason: ReasonOpt = None,
 ) -> None:
     """Link an item or collection that serves the objective, or set an item's landmark role."""

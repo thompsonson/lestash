@@ -164,12 +164,13 @@ def set_link(
     objective_id: int,
     thing: Thing,
     *,
-    landmark: bool = False,
+    landmark: bool | None = None,
     reason: str | None = None,
 ) -> bool:
     """Link a thing to the objective, or change whether it is a landmark, in any state.
 
-    One link per thing and objective (G8): linking again updates it. False if nothing
+    One link per thing and objective (G8): linking again updates it. ``landmark`` None
+    keeps an existing link's role, and makes a new link a plain one. False if nothing
     changes.
     """
     _row(conn, objective_id)
@@ -179,6 +180,8 @@ def set_link(
     if conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (thing.id,)).fetchone() is None:
         raise ObjectiveError(f"{table[:-1]} {thing.id} not found")
     current = _link(conn, objective_id, thing)
+    if landmark is None:
+        landmark = bool(current[1]) if current is not None else False
     if current is not None and current[1] == int(landmark):
         return False
     _save(conn, objective_id, reason or ("landmark" if landmark else "linked"))
