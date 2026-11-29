@@ -3514,6 +3514,11 @@ async function reconnect() {
   const path = location.pathname;
   if (failedPath === path) { render(); return; }
   if (path === '/' || path.startsWith('/day/') || path === '/library') { refreshTimeline(); return; }
+  if (path === '/objectives' || path.startsWith('/objectives/')) {
+    // Drawn from the server each time: draw again, a failed load included
+    render();
+    return;
+  }
   if (path === '/people' || path.startsWith('/people/')) {
     // Nothing to lose on these pages: draw them again, a failed load included
     redrawPeople();

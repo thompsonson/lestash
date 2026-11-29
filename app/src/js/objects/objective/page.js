@@ -11,6 +11,19 @@ import { STATES, STATE_WORDS } from './card.js';
 import { historyHtml } from './history.js';
 
 const PAGE = 100;
+
+// Every item that serves it, a page of the API at a time, so none is out of reach
+async function allItems(id, landmark) {
+  const items = [];
+  let total = 0;
+  do {
+    const data = await api(`/api/items?objective=${id}&landmark=${landmark}&limit=${PAGE}&offset=${items.length}`);
+    total = data.total;
+    items.push(...data.items);
+    if (!data.items.length) break;
+  } while (items.length < total);
+  return { items, total };
+}
 const json = body => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 function stateControl(o) {
@@ -65,8 +78,8 @@ export async function drawObjective(id, container, { toast }) {
   try {
     [o, landmarks, items, history] = await Promise.all([
       api(`/api/objectives/${id}`),
-      api(`/api/items?objective=${id}&landmark=true&limit=${PAGE}`),
-      api(`/api/items?objective=${id}&landmark=false&limit=${PAGE}`),
+      allItems(id, true),
+      allItems(id, false),
       api(`/api/objectives/${id}/history`),
     ]);
   } catch (e) {
@@ -189,11 +202,13 @@ export async function drawObjective(id, container, { toast }) {
   // Add an item: the picker the share dialogs use
   attachPickerReset('objective-add');
   container.querySelector('#objective-add-search').addEventListener('focus', () => attachPickerSuggest('objective-add'), { once: true });
-  for (const [btn, landmark] of [['#objective-add-item', false], ['#objective-add-landmark', true]]) {
+  // Add leaves a landmark one already linked as it is; Add as a landmark makes it one
+  for (const [btn, landmark] of [['#objective-add-item', null], ['#objective-add-landmark', true]]) {
     container.querySelector(btn).addEventListener('click', () => {
       const itemId = attachPickerGetId('objective-add');
       if (!itemId) { toast('Pick an item first', 'error'); return; }
-      setLink({ item_id: itemId, landmark }, landmark ? 'Added as a landmark' : 'Added');
+      const body = landmark ? { item_id: itemId, landmark } : { item_id: itemId };
+      setLink(body, landmark ? 'Added as a landmark' : 'Added');
     });
   }
   return {};
