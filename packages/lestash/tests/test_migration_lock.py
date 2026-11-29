@@ -42,7 +42,7 @@ def test_two_connections_run_a_pending_migration_once(test_db, monkeypatch):
     for t in threads:
         t.join()
 
-    assert errors == []
+    assert not errors, errors
     assert len(runs) == 1
     with sqlite3.connect(db_path) as conn:
         assert get_schema_version(conn) == SCHEMA_VERSION
@@ -286,3 +286,79 @@ def test_many_records_during_a_short_busy_spell_are_all_kept(test_db):
     handler.emit(record("after"))
     with sqlite3.connect(db_path) as conn:
         assert conn.execute("SELECT count(*) FROM log_entries").fetchone()[0] == 51
+
+
+class _LockedThenFree:
+    """A connection whose journal mode pragma is locked the first ``locked`` times."""
+
+    def __init__(self, locked: int, mode: str = "delete") -> None:
+        self.locked = locked
+        self.mode = mode
+        self.calls: list[str] = []
+
+    def execute(self, sql: str):
+        self.calls.append(sql)
+        if self.locked:
+            self.locked -= 1
+            raise sqlite3.OperationalError("database is locked")
+        if sql == "PRAGMA journal_mode = WAL":
+            self.mode = "wal"
+        return self
+
+    def fetchone(self):
+        return (self.mode,)
+
+
+def test_the_wal_pragma_is_tried_again_while_the_database_is_locked(monkeypatch):
+    """#434: setting the journal mode fails at once, without the busy timeout, while
+    another connection opening the file holds its lock."""
+    from lestash.core import database
+
+    monkeypatch.setattr(database.time, "sleep", lambda s: None)
+    conn = _LockedThenFree(locked=3)
+    database._use_wal(conn)
+    assert conn.mode == "wal"
+    assert conn.calls[-1] == "PRAGMA journal_mode = WAL"
+
+
+def test_a_database_already_in_wal_mode_is_not_set_again():
+    from lestash.core import database
+
+    conn = _LockedThenFree(locked=0, mode="wal")
+    database._use_wal(conn)
+    assert conn.calls == ["PRAGMA journal_mode"]
+
+
+def test_a_lock_that_outlasts_the_busy_timeout_is_raised(monkeypatch):
+    import pytest
+    from lestash.core import database
+
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(database.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(database.time, "sleep", lambda s: None)
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        database._use_wal(_LockedThenFree(locked=1000))
+
+
+def test_a_connection_that_fails_to_set_up_is_closed(test_db, monkeypatch):
+    """Review r1.1: the connection is closed when setting it up raises."""
+    import pytest
+    from lestash.core import database
+
+    opened = []
+    real_connect = sqlite3.connect
+
+    def connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    def locked(conn):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(database.sqlite3, "connect", connect)
+    monkeypatch.setattr(database, "_use_wal", locked)
+    with pytest.raises(sqlite3.OperationalError), get_connection(test_db):
+        pass
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        opened[-1].execute("SELECT 1")
