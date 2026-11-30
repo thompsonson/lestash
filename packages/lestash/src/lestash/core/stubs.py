@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from lestash.core.database import dump_metadata
+from lestash.core.objectives import move_links
 
 STUB_PREFIX = "stub:"
 
@@ -67,9 +68,15 @@ def merge_item(
     A link, activity, tag, collection entry or person the item already has stays as it is; the
     merged copy's goes with it. A link between the two becomes a link to itself, and
     is dropped. Media move only to an item with none, so a copy's media are not added
-    twice. With stub_only, only a stub (held = 0) is deleted. Returns the ids of the
-    children moved, whose history the caller tags. The caller commits.
+    twice. Objective links move too, keeping a landmark if either link was one
+    (core/objectives.py). With stub_only, a held item is left as it is: nothing moves
+    and nothing is deleted, so a merge always removes the merged item (#448). Returns
+    the ids of the children moved, whose history the caller tags. The caller commits.
     """
+    if stub_only:
+        row = conn.execute("SELECT held FROM items WHERE id = ?", (from_id,)).fetchone()
+        if row is None or row[0]:
+            return []
     for column in ("from_id", "to_id"):
         conn.execute(
             f"UPDATE OR IGNORE item_links SET {column} = ? WHERE {column} = ?",
@@ -105,9 +112,8 @@ def merge_item(
         "AND NOT EXISTS (SELECT 1 FROM item_media WHERE item_id = :to)",
         {"to": item_id, "from": from_id},
     )
-    deleted = conn.execute(
-        "DELETE FROM items WHERE id = ?" + (" AND held = 0" if stub_only else ""), (from_id,)
-    ).rowcount
+    move_links(conn, from_id, item_id)
+    deleted = conn.execute("DELETE FROM items WHERE id = ?", (from_id,)).rowcount
     if deleted:
         # Its embedding goes too, or semantic search would return it. The vector
         # tables need sqlite-vec, which get_connection doesn't load. No table:

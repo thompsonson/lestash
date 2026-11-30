@@ -1,0 +1,69 @@
+"""The objectives routes: create, revise, move state, link, landmark, history."""
+
+from lestash.core.database import get_connection
+
+
+def _ids(test_config) -> tuple[int, int, int]:
+    with get_connection(test_config) as conn:
+        a, b = (r[0] for r in conn.execute("SELECT id FROM items ORDER BY id LIMIT 2"))
+        c = conn.execute("INSERT INTO collections (name) VALUES ('Ontology') RETURNING id")
+        collection = c.fetchone()[0]
+        conn.commit()
+    return a, b, collection
+
+
+def test_an_objective_from_creation_to_history(client, test_config) -> None:
+    item, _, collection = _ids(test_config)
+    r = client.post("/api/objectives", json={"statement": "read the ontology papers"})
+    assert r.status_code == 201
+    o = r.json()
+    assert (o["state"], o["version"], o["stance"], o["links"]) == ("active", 1, "current", [])
+
+    r = client.put(f"/api/objectives/{o['id']}/links", json={"item_id": item, "landmark": True})
+    assert r.status_code == 200
+    r = client.put(f"/api/objectives/{o['id']}/links", json={"collection_id": collection})
+    links = r.json()["links"]
+    assert [(link["item_id"], link["collection_id"], link["landmark"]) for link in links] == [
+        (item, None, True),
+        (None, collection, False),
+    ]
+    assert links[1]["title"] == "Ontology"
+
+    r = client.patch(
+        f"/api/objectives/{o['id']}",
+        json={"statement": "read the ontology papers in order", "state": "faded"},
+    )
+    assert (r.json()["version"], r.json()["state"]) == (2, "faded")
+
+    r = client.delete(f"/api/objectives/{o['id']}/links", params={"collection_id": collection})
+    assert len(r.json()["links"]) == 1
+
+    history = client.get(f"/api/objectives/{o['id']}/history").json()
+    assert [h["reason"] for h in history] == [
+        "unlinked",
+        "state: faded",
+        "revised",
+        "linked",
+        "linked as a landmark",
+    ]
+    assert history[0]["state"] == "faded" and len(history[0]["links"]) == 2
+
+    listed = client.get("/api/objectives", params={"state": "faded"}).json()
+    assert [x["id"] for x in listed] == [o["id"]]
+    assert client.get("/api/objectives", params={"state": "active"}).json() == []
+
+
+def test_the_rules_are_refused(client, test_config) -> None:
+    item, _, collection = _ids(test_config)
+    o = client.post("/api/objectives", json={"statement": "o"}).json()
+    url = f"/api/objectives/{o['id']}/links"
+    assert client.put(url, json={"collection_id": collection, "landmark": True}).status_code == 422
+    assert client.put(url, json={"item_id": item, "collection_id": collection}).status_code == 422
+    assert client.put(url, json={}).status_code == 422
+    assert client.put(url, json={"item_id": 999999}).status_code == 422
+    assert client.patch(f"/api/objectives/{o['id']}", json={"state": "done"}).status_code == 422
+    assert client.post("/api/objectives", json={"statement": " "}).status_code == 422
+    assert client.get("/api/objectives/999999").status_code == 404
+    # No route deletes an objective, or a collection
+    assert client.delete(f"/api/objectives/{o['id']}").status_code == 405
+    assert client.delete(f"/api/collections/{collection}").status_code == 405
