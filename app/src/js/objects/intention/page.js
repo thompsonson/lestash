@@ -155,6 +155,8 @@ export async function drawIntention(id, container, { toast, redraw = false }) {
   container.querySelector('#intention-revise-cancel').addEventListener('click', () => { form.hidden = true; });
   form.addEventListener('submit', e => {
     e.preventDefault();
+    // The same words make no new version (core.revise), so nothing is said to change
+    if (form.statement.value.trim() === o.statement) { form.hidden = true; toast('No change', 'ok'); return; }
     change(`/api/intentions/${id}`, { ...json({ statement: form.statement.value }), method: 'PATCH' }, 'Revised');
   });
 
