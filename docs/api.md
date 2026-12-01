@@ -735,7 +735,7 @@ Delete a media attachment. (status 204)
 Upload audio, transcribe via Whisper, save as voice note item.
 
 **Form fields:**
-- `file` — audio file (.m4a, .mp3, .wav, .ogg, .flac, .webm; max 50MB)
+- `file` — audio file (.aac, .m4a, .mp3, .wav, .ogg, .flac, .webm; max 50MB)
 - `model` — Whisper model (default: `base.en`)
 - `title` — optional title override
 

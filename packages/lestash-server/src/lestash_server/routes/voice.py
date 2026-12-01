@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 from fastapi import APIRouter, Form, HTTPException, UploadFile
 from lestash.core import paths
+from lestash_voice.source import SUPPORTED_EXTENSIONS
 
 from lestash_server.models import RefineRequest, RefineResponse, TranscribeResponse
 
@@ -96,9 +97,6 @@ async def upload_audio(file: UploadFile):
     return {"path": f"voice/{filename}", "size": len(data)}
 
 
-SUPPORTED_EXTENSIONS = {".m4a", ".mp3", ".wav", ".ogg", ".flac", ".webm"}
-
-
 @router.post("/transcribe", response_model=TranscribeResponse, status_code=201)
 async def transcribe_audio(
     file: UploadFile,
@@ -108,7 +106,7 @@ async def transcribe_audio(
 ):
     """Upload an audio file, transcribe via Whisper, and save as a voice note.
 
-    Accepts m4a, mp3, wav, ogg, flac, or webm files (max 50MB). With ``parent_id``
+    Accepts aac, m4a, mp3, wav, ogg, flac, or webm files (max 50MB). With ``parent_id``
     the note goes under that item (#114). If the item is deleted while the audio is
     transcribed, the note is saved on its own, and the response's ``parent_id`` is None.
     """

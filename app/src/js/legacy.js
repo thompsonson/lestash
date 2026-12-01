@@ -2888,7 +2888,7 @@ if (IS_TAURI && tauriInvoke) {
 }
 
 /* ── File Transcription ── */
-const SUPPORTED_AUDIO = new Set(['.m4a', '.mp3', '.wav', '.ogg', '.flac', '.webm']);
+const SUPPORTED_AUDIO = new Set(['.aac', '.m4a', '.mp3', '.wav', '.ogg', '.flac', '.webm']);
 const audioFileInput = document.getElementById('audio-file-input');
 
 audioFileInput.addEventListener('change', async () => {
@@ -2921,7 +2921,7 @@ audioFileInput.addEventListener('change', async () => {
 async function transcribeAudioFile(file) {
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   if (!SUPPORTED_AUDIO.has(ext)) {
-    showToast(`Unsupported format: ${ext}. Use m4a, mp3, wav, ogg, flac, or webm.`, 'error');
+    showToast(`Unsupported format: ${ext}. Use aac, m4a, mp3, wav, ogg, flac, or webm.`, 'error');
     return null;
   }
   if (file.size > 50 * 1024 * 1024) {

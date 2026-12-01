@@ -13,7 +13,9 @@ from rich.console import Console
 
 console = Console()
 
-SUPPORTED_EXTENSIONS = {".m4a", ".mp3", ".wav", ".ogg", ".flac", ".webm"}
+# The audio formats a voice note can be made from; the server checks uploads against it.
+# .aac is what phone recorders save: AAC without the MP4 container of .m4a (#452).
+SUPPORTED_EXTENSIONS = {".aac", ".m4a", ".mp3", ".wav", ".ogg", ".flac", ".webm"}
 
 
 def _transcribe_and_save(

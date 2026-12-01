@@ -114,6 +114,7 @@ pub async fn read_shared_file(
         .to_lowercase()
         .as_str()
     {
+        "aac" => "audio/aac",
         "m4a" => "audio/mp4",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
