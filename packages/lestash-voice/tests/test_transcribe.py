@@ -3,7 +3,12 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from lestash.core import paths
 from lestash_voice.transcribe import TranscriptionResult, transcribe_file
+
+# Read at import, before the test environment moves HOME and clears XDG_*: where the
+# real Whisper models are
+REAL_WHISPER_MODELS = paths.whisper_models_dir()
 
 
 def _make_mock_model(segments, info):
@@ -69,22 +74,14 @@ class TestSilence:
     """Silence gives no text, with the real model (#454). Skipped where it isn't downloaded."""
 
     def test_silence_invents_nothing(self, tmp_path, monkeypatch):
-        import os
-        import pwd
         import wave
 
-        from lestash.core import paths
         from lestash_voice import transcribe
         from lestash_voice.transcribe import DEFAULT_MODEL
 
-        # Tests run with HOME in a temporary folder; the model is under the real one,
-        # wherever paths puts it there
-        with monkeypatch.context() as real:
-            real.setenv("HOME", pwd.getpwuid(os.getuid()).pw_dir)
-            models = paths.whisper_models_dir()
-        if not any(models.glob(f"*{DEFAULT_MODEL}")):
+        if not any(REAL_WHISPER_MODELS.glob(f"*{DEFAULT_MODEL}")):
             pytest.skip(f"Whisper model {DEFAULT_MODEL} is not downloaded")
-        monkeypatch.setattr(transcribe, "get_model_path", lambda: models)
+        monkeypatch.setattr(transcribe, "get_model_path", lambda: REAL_WHISPER_MODELS)
         audio_file = tmp_path / "pause.wav"
         with wave.open(str(audio_file), "wb") as w:
             w.setnchannels(1)
