@@ -880,7 +880,7 @@ CREATE TABLE collection_places (    -- where a collection is shown: bookkeeping
 );
 ```
 
-- A collection deleted in LeStash keeps its place row, with `collection_id` null, until the next write takes it off the Kobo. No route deletes a collection now (29 Nov 2026, Objectives).
+- A collection deleted in LeStash keeps its place row, with `collection_id` null, until the next write takes it off the Kobo. No route deletes a collection now (29 Nov 2026, Intentions).
 - The write at each plug-in: `packages/lestash-kobo/README.md`, "Collections on the Kobo".
 
 ## Themes, questions and positions (27 Nov 2026, #340)
@@ -963,53 +963,54 @@ Theme (skos:Concept)
 - Keep in the app (#422) still asks for a name, but will approve the theme instead of making a collection.
 
 
-## Objectives (29 Nov 2026)
+## Intentions (29 Nov 2026)
 
-An **Objective** is what you aim at: a statement in your words, and the items and collections that serve it. It is an object in its own right, not a kind of Theme: a theme is a subject you work through, an objective is what the work is for.
+An **Intention** is what you aim at: a statement in your words, and the items and collections that serve it. It is an object in its own right, not a kind of Theme: a theme is a subject you work through, an intention is what the work is for.
 
+- **Named intentions on 1 Dec 2026.** They were first called objectives. An intention stays open: you follow where it leads, rather than meet a fixed point. So the state `reached` became `realised` too (migration 43).
 - **Its statement is versioned.** Each version has a stance; for now the only stance is `current`. Revising it makes a new version.
-- **Its state:** `active`, `faded`, `reached` or `discarded`. You choose it at any time: any state can move to any other, and none is final.
+- **Its state:** `active`, `faded`, `realised` or `discarded`. You choose it at any time: any state can move to any other, and none is final.
 - **It is never deleted.** The database refuses.
-- **What serves it:** items, stubs among them, and collections. One link per thing and objective. Links can change in every state.
-- **A landmark is a role an item plays for an objective,** such as a key paper or idea that helps you find your way. It sits on the item's link, so an item can be a landmark of several objectives. Only an item can be one, not a collection. A landmark has no statement and no lifecycle of its own.
+- **What serves it:** items, stubs among them, and collections. One link per thing and intention. Links can change in every state.
+- **A landmark is a role an item plays for an intention,** such as a key paper or idea that helps you find your way. It sits on the item's link, so an item can be a landmark of several intentions. Only an item can be one, not a collection. A landmark has no statement and no lifecycle of its own.
 - **History, as items have it:** before each change, the whole old record is saved: statement, version, stance, state and links, with a reason. History only grows.
-- **A merge keeps what served.** An item leaves LeStash only by a merge (`merge_item`), and a merge always removes the merged item. Its links move to the kept item. Where both served the same objective, one link stays, a landmark if either was. Each objective changed saves its old record.
-- **Collections are not deleted.** No route deletes one, and the database refuses to delete one that serves an objective.
-- **Out of scope for now:** objectives serving objectives, links between landmarks, suggested objectives, and other stances.
+- **A merge keeps what served.** An item leaves LeStash only by a merge (`merge_item`), and a merge always removes the merged item. Its links move to the kept item. Where both served the same intention, one link stays, a landmark if either was. Each intention changed saves its old record.
+- **Collections are not deleted.** No route deletes one, and the database refuses to delete one that serves an intention.
+- **Out of scope for now:** intentions serving intentions, links between landmarks, suggested intentions, and other stances.
 
-The behaviour is modelled in atomicguard, `docs/design/models/lestash/objectives/` at `e592dfa`. Each rule of its conformance list has a test in `packages/lestash/tests/test_objectives.py`.
+The behaviour is modelled in atomicguard, `docs/design/models/lestash/objectives/` at `e592dfa`, written when intentions were called objectives. Each rule of its conformance list has a test in `packages/lestash/tests/test_intentions.py`.
 
-### As built (migration 42)
+### As built (migrations 42 and 43)
 
 ```sql
-CREATE TABLE objectives (
+CREATE TABLE intentions (
     id INTEGER PRIMARY KEY,
     statement TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1,
     stance TEXT NOT NULL DEFAULT 'current',     -- only 'current' for now
-    state TEXT NOT NULL DEFAULT 'active',       -- active, faded, reached, discarded
+    state TEXT NOT NULL DEFAULT 'active',       -- active, faded, realised, discarded
     created_at, updated_at
 );                                              -- a trigger refuses DELETE
 
-CREATE TABLE objective_links (                  -- what serves an objective
+CREATE TABLE intention_links (                  -- what serves an intention
     id INTEGER PRIMARY KEY,
-    objective_id INTEGER NOT NULL REFERENCES objectives(id),
+    intention_id INTEGER NOT NULL REFERENCES intentions(id),
     item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT,
     collection_id INTEGER REFERENCES collections(id) ON DELETE RESTRICT,
     landmark INTEGER NOT NULL DEFAULT 0,        -- an item's role; never a collection's
     added_at,
     CHECK ((item_id IS NULL) != (collection_id IS NULL))
-);                                              -- unique per (objective, item), (objective, collection)
+);                                              -- unique per (intention, item), (intention, collection)
 
-CREATE TABLE objective_history (                -- the whole record before each change
+CREATE TABLE intention_history (                -- the whole record before each change
     id INTEGER PRIMARY KEY,
-    objective_id, statement_old, version_old, stance_old, state_old,
+    intention_id, statement_old, version_old, stance_old, state_old,
     links_old TEXT NOT NULL,                    -- JSON: [{item_id | collection_id, landmark}]
     changed_at, change_reason
 );                                              -- triggers refuse UPDATE and DELETE
 ```
 
-- Every change goes through `core/objectives.py`; the API is under `/api/objectives` and the CLI is `lestash objectives`.
+- Every change goes through `core/intentions.py`; the API is under `/api/intentions` and the CLI is `lestash intentions`.
 - `RESTRICT` on both links: an item that serves can leave only by a merge, which moves its links first.
 
 ## Plan
@@ -1081,7 +1082,7 @@ Open from the data: #245, rows that point at deleted items.
 - A book that leaves the Kobo stays an item, marked `removed_from_device` with when it was first seen gone (#314). Its highlights stay with it.
 - A Collection's order and notes belong to the membership, not the item, so one item has a different place in each collection (14 Nov 2026, #317). Collections map to `prov:Collection` and the Collections Ontology's `co:List`; Topics stay SKOS concepts.
 - A Theme is its own object, not a Collection: kept themes are approved SKOS concepts with your view, questions (IBIS Issues), positions and collections. Views and positions cite items with CiTO, and are versioned, never kept in step. No decision on a theme is final: a dismissed one can be reconsidered, and a kept one set aside or, while it holds nothing of yours, dropped (27 Nov 2026, #340).
-- An Objective is its own object, never deleted, with a versioned statement and a state you move freely. Items and collections serve it; a landmark is a role an item plays on its link. A merge always removes the merged item and keeps a landmark if either link was one. Collections are not deleted (29 Nov 2026, Objectives).
+- An Intention is its own object, never deleted, with a versioned statement and a state you move freely. Items and collections serve it; a landmark is a role an item plays on its link. A merge always removes the merged item and keeps a landmark if either link was one. Collections are not deleted (29 Nov 2026, Intentions).
 
 ## References
 

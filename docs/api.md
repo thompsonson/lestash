@@ -507,39 +507,39 @@ Never suggest this theme again, nor a group with half or more of its items in it
 
 ---
 
-## Objectives
+## Intentions
 
-What you aim at, and the items and collections that serve it. The rules are in `core/objectives.py`; the design is in [the ontology doc](content-and-activity-ontology-design.md#objectives). An objective is never deleted, so there is no `DELETE /api/objectives/{id}`.
+What you aim at, and the items and collections that serve it. The rules are in `core/intentions.py`; the design is in [the ontology doc](content-and-activity-ontology-design.md#intentions). An intention is never deleted, so there is no `DELETE /api/intentions/{id}`.
 
-An objective: `id`, `statement`, `version` (of the statement), `stance` (`current`), `state` (`active`, `faded`, `reached` or `discarded`), `created_at`, `updated_at`, and `links`. Each link has `item_id` or `collection_id`, `landmark`, `added_at` and `title` (the item's title or the collection's name).
+An intention: `id`, `statement`, `version` (of the statement), `stance` (`current`), `state` (`active`, `faded`, `realised` or `discarded`), `created_at`, `updated_at`, and `links`. Each link has `item_id` or `collection_id`, `landmark`, `added_at` and `title` (the item's title or the collection's name).
 
-### `GET /api/objectives`
+### `GET /api/intentions`
 
-Every objective, most recently changed first. `?state=` lists one state.
+Every intention, most recently changed first. `?state=` lists one state.
 
-### `POST /api/objectives`
+### `POST /api/intentions`
 
-**Request:** `{"statement": "..."}`. Returns `201` with the objective: active, version 1, nothing linked. `422` for an empty statement.
+**Request:** `{"statement": "..."}`. Returns `201` with the intention: active, version 1, nothing linked. `422` for an empty statement.
 
-### `GET /api/objectives/{objective_id}`
+### `GET /api/intentions/{intention_id}`
 
-One objective, landmarks first. `404` if there is none.
+One intention, landmarks first. `404` if there is none.
 
-### `PATCH /api/objectives/{objective_id}`
+### `PATCH /api/intentions/{intention_id}`
 
 **Request:** any of `{"statement": "...", "state": "faded", "reason": "..."}`. A new statement is a new version. Any state can move to any other. Each change saves the old record in history first; the same value again changes nothing.
 
-### `PUT /api/objectives/{objective_id}/links`
+### `PUT /api/intentions/{intention_id}/links`
 
-**Request:** `{"item_id": 12, "landmark": true, "reason": "..."}`, or `{"collection_id": 3}`. Links a thing that serves the objective, or sets whether an item is a landmark. Leaving `landmark` out keeps an existing link's role; a new link is then a plain one. One link per thing and objective. Only an item can be a landmark: `422` otherwise, and for a missing item or collection.
+**Request:** `{"item_id": 12, "landmark": true, "reason": "..."}`, or `{"collection_id": 3}`. Links a thing that serves the intention, or sets whether an item is a landmark. Leaving `landmark` out keeps an existing link's role; a new link is then a plain one. One link per thing and intention. Only an item can be a landmark: `422` otherwise, and for a missing item or collection.
 
-### `DELETE /api/objectives/{objective_id}/links?item_id=12`
+### `DELETE /api/intentions/{intention_id}/links?item_id=12`
 
 Removes a link (or `?collection_id=3`). Removing a link that isn't there changes nothing.
 
-### `GET /api/objectives/{objective_id}/history`
+### `GET /api/intentions/{intention_id}/history`
 
-How the objective was before each change, newest first: `statement`, `version`, `stance`, `state`, `links` (`item_id` or `collection_id`, and `landmark`), `changed_at` and `reason`.
+How the intention was before each change, newest first: `statement`, `version`, `stance`, `state`, `links` (`item_id` or `collection_id`, and `landmark`), `changed_at` and `reason`.
 
 ---
 

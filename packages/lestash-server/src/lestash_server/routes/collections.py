@@ -160,7 +160,7 @@ def update_collection(collection_id: int, body: CollectionCreate):
 
 
 # No route deletes a collection: deleting one is not an option for now. A collection
-# that serves an objective can't be deleted at all (objective_links, migration 42).
+# that serves an intention can't be deleted at all (intention_links, migrations 42 and 43).
 
 
 @router.post("/{collection_id}/items", response_model=CollectionResponse, status_code=201)

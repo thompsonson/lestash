@@ -1,22 +1,22 @@
-"""Objectives: what you aim at, and the items and collections that serve it.
+"""Intentions: what you aim at, and the items and collections that serve it.
 
-The rules are in lestash.core.objectives. There is no route to delete an objective:
-objectives are never deleted.
+The rules are in lestash.core.intentions. There is no route to delete an intention:
+intentions are never deleted.
 """
 
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from lestash.core import objectives as core
+from lestash.core import intentions as core
 from lestash.core.database import write_transaction
-from lestash.core.objectives import ObjectiveError, Thing
+from lestash.core.intentions import IntentionError, Thing
 from pydantic import BaseModel
 
 from lestash_server.deps import get_db
 
-router = APIRouter(prefix="/api/objectives", tags=["objectives"])
+router = APIRouter(prefix="/api/intentions", tags=["intentions"])
 
-StateName = Literal["active", "faded", "reached", "discarded"]
+StateName = Literal["active", "faded", "realised", "discarded"]
 
 
 class LinkResponse(BaseModel):
@@ -27,7 +27,7 @@ class LinkResponse(BaseModel):
     title: str | None = None  # the item's title, or the collection's name
 
 
-class ObjectiveResponse(BaseModel):
+class IntentionResponse(BaseModel):
     id: int
     statement: str
     version: int
@@ -38,11 +38,11 @@ class ObjectiveResponse(BaseModel):
     links: list[LinkResponse]
 
 
-class ObjectiveCreate(BaseModel):
+class IntentionCreate(BaseModel):
     statement: str
 
 
-class ObjectiveChange(BaseModel):
+class IntentionChange(BaseModel):
     """A new statement, a new state, or both; each saves the old record first."""
 
     statement: str | None = None
@@ -71,9 +71,9 @@ class HistoryResponse(BaseModel):
     reason: str | None = None
 
 
-def _response(conn, objective: core.Objective) -> ObjectiveResponse:
+def _response(conn, intention: core.Intention) -> IntentionResponse:
     links = []
-    for link in objective.links:
+    for link in intention.links:
         if link.item_id is not None:
             row = conn.execute("SELECT title FROM items WHERE id = ?", (link.item_id,)).fetchone()
         else:
@@ -89,91 +89,91 @@ def _response(conn, objective: core.Objective) -> ObjectiveResponse:
                 title=row[0] if row else None,
             )
         )
-    return ObjectiveResponse(
-        id=objective.id,
-        statement=objective.statement,
-        version=objective.version,
-        stance=objective.stance,
-        state=objective.state,  # type: ignore[arg-type]
-        created_at=objective.created_at,
-        updated_at=objective.updated_at,
+    return IntentionResponse(
+        id=intention.id,
+        statement=intention.statement,
+        version=intention.version,
+        stance=intention.stance,
+        state=intention.state,  # type: ignore[arg-type]
+        created_at=intention.created_at,
+        updated_at=intention.updated_at,
         links=links,
     )
 
 
-def _get(conn, objective_id: int) -> ObjectiveResponse:
+def _get(conn, intention_id: int) -> IntentionResponse:
     try:
-        return _response(conn, core.get(conn, objective_id))
-    except ObjectiveError as e:
+        return _response(conn, core.get(conn, intention_id))
+    except IntentionError as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
 
 
 def _thing(item_id: int | None, collection_id: int | None) -> Thing:
     try:
         return Thing(item_id=item_id, collection_id=collection_id)
-    except ObjectiveError as e:
+    except IntentionError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
 
 
-@router.get("", response_model=list[ObjectiveResponse])
-def list_objectives(state: StateName | None = None):
-    """Every objective, or those in one state; most recently changed first."""
+@router.get("", response_model=list[IntentionResponse])
+def list_intentions(state: StateName | None = None):
+    """Every intention, or those in one state; most recently changed first."""
     with get_db() as conn:
-        return [_response(conn, o) for o in core.list_objectives(conn, state)]
+        return [_response(conn, o) for o in core.list_intentions(conn, state)]
 
 
-@router.post("", response_model=ObjectiveResponse, status_code=201)
-def create_objective(body: ObjectiveCreate):
-    """A new objective: active, version 1 of its statement, nothing serving it yet."""
+@router.post("", response_model=IntentionResponse, status_code=201)
+def create_intention(body: IntentionCreate):
+    """A new intention: active, version 1 of its statement, nothing serving it yet."""
     with get_db() as conn:
         try:
             with write_transaction(conn):
-                objective_id = core.create(conn, body.statement)
-        except ObjectiveError as e:
+                intention_id = core.create(conn, body.statement)
+        except IntentionError as e:
             raise HTTPException(status_code=422, detail=str(e)) from None
-        return _get(conn, objective_id)
+        return _get(conn, intention_id)
 
 
-@router.get("/{objective_id}", response_model=ObjectiveResponse)
-def get_objective(objective_id: int):
+@router.get("/{intention_id}", response_model=IntentionResponse)
+def get_intention(intention_id: int):
     with get_db() as conn:
-        return _get(conn, objective_id)
+        return _get(conn, intention_id)
 
 
-@router.patch("/{objective_id}", response_model=ObjectiveResponse)
-def change_objective(objective_id: int, body: ObjectiveChange):
+@router.patch("/{intention_id}", response_model=IntentionResponse)
+def change_intention(intention_id: int, body: IntentionChange):
     """Revise the statement (a new version), move to any state, or both."""
     with get_db() as conn:
-        _get(conn, objective_id)
+        _get(conn, intention_id)
         try:
             with write_transaction(conn):
                 if body.statement is not None:
-                    core.revise(conn, objective_id, body.statement, body.reason)
+                    core.revise(conn, intention_id, body.statement, body.reason)
                 if body.state is not None:
-                    core.set_state(conn, objective_id, body.state, body.reason)
-        except ObjectiveError as e:
+                    core.set_state(conn, intention_id, body.state, body.reason)
+        except IntentionError as e:
             raise HTTPException(status_code=422, detail=str(e)) from None
-        return _get(conn, objective_id)
+        return _get(conn, intention_id)
 
 
-@router.put("/{objective_id}/links", response_model=ObjectiveResponse)
-def set_link(objective_id: int, body: LinkSet):
+@router.put("/{intention_id}/links", response_model=IntentionResponse)
+def set_link(intention_id: int, body: LinkSet):
     """Link an item or collection, or change whether an item is a landmark."""
     thing = _thing(body.item_id, body.collection_id)
     with get_db() as conn:
-        _get(conn, objective_id)
+        _get(conn, intention_id)
         try:
             # The lock first: the link is read, then written, with no other write between
             with write_transaction(conn):
-                core.set_link(conn, objective_id, thing, landmark=body.landmark, reason=body.reason)
-        except ObjectiveError as e:
+                core.set_link(conn, intention_id, thing, landmark=body.landmark, reason=body.reason)
+        except IntentionError as e:
             raise HTTPException(status_code=422, detail=str(e)) from None
-        return _get(conn, objective_id)
+        return _get(conn, intention_id)
 
 
-@router.delete("/{objective_id}/links", response_model=ObjectiveResponse)
+@router.delete("/{intention_id}/links", response_model=IntentionResponse)
 def remove_link(
-    objective_id: int,
+    intention_id: int,
     item_id: int | None = None,
     collection_id: int | None = None,
     reason: str | None = None,
@@ -181,17 +181,17 @@ def remove_link(
     """Remove an item's or a collection's link. Removing none that is there changes nothing."""
     thing = _thing(item_id, collection_id)
     with get_db() as conn:
-        _get(conn, objective_id)
+        _get(conn, intention_id)
         with write_transaction(conn):
-            core.remove_link(conn, objective_id, thing, reason)
-        return _get(conn, objective_id)
+            core.remove_link(conn, intention_id, thing, reason)
+        return _get(conn, intention_id)
 
 
-@router.get("/{objective_id}/history", response_model=list[HistoryResponse])
-def objective_history(objective_id: int):
-    """The objective's saved records, newest first: each is how it was before a change."""
+@router.get("/{intention_id}/history", response_model=list[HistoryResponse])
+def intention_history(intention_id: int):
+    """The intention's saved records, newest first: each is how it was before a change."""
     with get_db() as conn:
-        _get(conn, objective_id)
+        _get(conn, intention_id)
         return [
             HistoryResponse(
                 id=h.id,
@@ -203,5 +203,5 @@ def objective_history(objective_id: int):
                 changed_at=h.changed_at,
                 reason=h.reason,
             )
-            for h in core.history(conn, objective_id)
+            for h in core.history(conn, intention_id)
         ]
