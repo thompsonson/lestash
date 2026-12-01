@@ -64,7 +64,10 @@ def transcribe_file(
     model = _get_model(model_name, device)
 
     logger.info("Transcribing %s", file_path.name)
-    segments, info = model.transcribe(str(file_path))
+    # Silent stretches are dropped before Whisper hears them: given silence, it
+    # invents phrases such as "Thank you very much." (#454). The transcribe worker
+    # does the same (core/transcribe_worker.py)
+    segments, info = model.transcribe(str(file_path), vad_filter=True)
 
     text_parts = [segment.text for segment in segments]
     full_text = " ".join(text_parts).strip()
