@@ -72,13 +72,16 @@ class TestSilence:
         import os
         import pwd
         import wave
-        from pathlib import Path
 
+        from lestash.core import paths
         from lestash_voice import transcribe
         from lestash_voice.transcribe import DEFAULT_MODEL
 
-        # Tests run with HOME in a temporary folder; the model is in the real one
-        models = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".cache/lestash/whisper-models"
+        # Tests run with HOME in a temporary folder; the model is under the real one,
+        # wherever paths puts it there
+        with monkeypatch.context() as real:
+            real.setenv("HOME", pwd.getpwuid(os.getuid()).pw_dir)
+            models = paths.whisper_models_dir()
         if not any(models.glob(f"*{DEFAULT_MODEL}")):
             pytest.skip(f"Whisper model {DEFAULT_MODEL} is not downloaded")
         monkeypatch.setattr(transcribe, "get_model_path", lambda: models)
