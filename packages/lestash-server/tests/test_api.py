@@ -1173,6 +1173,26 @@ class TestVoiceTranscribe:
         assert resp.status_code == 201
         assert resp.json()["title"] == "Team standup 2026-03-26"
 
+    def test_transcribe_accepts_aac(self, client, monkeypatch, tmp_path):
+        """A phone recorder's .aac is accepted (#452)."""
+        monkeypatch.setattr("lestash_server.routes.voice.Path.home", lambda: tmp_path)
+
+        mock_result = MagicMock()
+        mock_result.text = "A note from the phone."
+        mock_result.language = "en"
+        mock_result.duration_seconds = 4.0
+        mock_result.model = "base.en"
+
+        with patch("lestash_voice.transcribe.transcribe_file", return_value=mock_result) as tr:
+            resp = client.post(
+                "/api/voice/transcribe",
+                files={"file": ("Recording 1.aac", io.BytesIO(b"fake aac"), "audio/aac")},
+            )
+
+        assert resp.status_code == 201
+        assert resp.json()["text"] == "A note from the phone."
+        assert str(tr.call_args[0][0]).endswith(".aac")
+
     def test_transcribe_unsupported_format(self, client):
         """Should reject unsupported file formats."""
         resp = client.post(
