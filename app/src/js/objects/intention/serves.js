@@ -1,6 +1,6 @@
-// "Serves" on an item's or a collection's page (#450): the objectives it serves, with
+// "Serves" on an item's or a collection's page (#450): the intentions it serves, with
 // a Landmark badge where an item is one, and a way to add one. The other end of the
-// link the objective's page shows. See docs/ux-object-model-design.md, ORCA round 4.
+// link the intention's page shows. See docs/ux-object-model-design.md, ORCA round 4.
 
 import { api } from '../../api.js';
 import { escHtml } from '../../util.js';
@@ -12,7 +12,7 @@ export function servesSectionHtml(kind, id) {
   return `<div class="item-view-children" id="serves-section" data-kind="${kind}" data-id="${id}" style="margin-top:1rem">
     <div class="item-view-children-title">Serves</div>
     <div id="serves-list"><span class="muted" style="font-size:0.8rem">Loading...</span></div>
-    <div class="filters"><select id="serves-add" aria-label="Serve an objective"><option value="">+ Serve an objective…</option></select></div>
+    <div class="filters"><select id="serves-add" aria-label="Serve an intention"><option value="">+ Serve an intention…</option></select></div>
   </div>`;
 }
 
@@ -25,11 +25,11 @@ export async function loadServes(kind, id, toast) {
   let all, serving;
   try {
     [all, serving] = await Promise.all([
-      api('/api/objectives'),
-      api(`/api/objectives?${param}=${id}`),
+      api('/api/intentions'),
+      api(`/api/intentions?${param}=${id}`),
     ]);
   } catch (e) {
-    list.innerHTML = `<span class="muted">Could not load objectives: ${escHtml(e.message)}</span>`;
+    list.innerHTML = `<span class="muted">Could not load intentions: ${escHtml(e.message)}</span>`;
     return;
   }
   if (!document.body.contains(section)) return;
@@ -42,16 +42,16 @@ export async function loadServes(kind, id, toast) {
       ? `<button type="button" class="link-btn" data-landmark="${o.id}" aria-pressed="${!!landmark}">${landmark ? 'Not a landmark' : 'Make it a landmark'}</button>`
       : '';
     return `<div class="serves-row">
-      <a href="/objectives/${o.id}">${escHtml(o.statement)}</a>
-      ${landmark ? '<span class="objective-tag landmark-badge">★ Landmark</span>' : ''}
+      <a href="/intentions/${o.id}">${escHtml(o.statement)}</a>
+      ${landmark ? '<span class="intention-tag landmark-badge">★ Landmark</span>' : ''}
       ${o.state !== 'active' ? `<span class="muted">· ${escHtml(o.state)}</span>` : ''}
       ${star}
       <button type="button" class="link-btn" data-remove="${o.id}">Remove</button>
     </div>`;
-  }).join('') : '<span class="muted" style="font-size:0.8rem">No objective yet.</span>';
+  }).join('') : '<span class="muted" style="font-size:0.8rem">No intention yet.</span>';
 
   const servingIds = new Set(serving.map(o => o.id));
-  add.innerHTML = '<option value="">+ Serve an objective…</option>' + all
+  add.innerHTML = '<option value="">+ Serve an intention…</option>' + all
     .filter(o => !servingIds.has(o.id))
     .map(o => `<option value="${o.id}">${escHtml(o.statement)}</option>`).join('');
   add.hidden = add.options.length < 2;
@@ -66,17 +66,17 @@ export async function loadServes(kind, id, toast) {
     }
   };
   add.onchange = () => {
-    if (add.value) change(`/api/objectives/${add.value}/links`, json({ [param]: Number(id) }), 'Now serves it');
+    if (add.value) change(`/api/intentions/${add.value}/links`, json({ [param]: Number(id) }), 'Now serves it');
   };
   list.onclick = e => {
     const lm = e.target.closest('[data-landmark]');
     if (lm) {
       const on = lm.getAttribute('aria-pressed') !== 'true';
-      change(`/api/objectives/${lm.dataset.landmark}/links`, json({ item_id: Number(id), landmark: on }),
+      change(`/api/intentions/${lm.dataset.landmark}/links`, json({ item_id: Number(id), landmark: on }),
         on ? 'Now a landmark' : 'No longer a landmark');
       return;
     }
     const rm = e.target.closest('[data-remove]');
-    if (rm) change(`/api/objectives/${rm.dataset.remove}/links?${param}=${id}`, { method: 'DELETE' }, 'Removed');
+    if (rm) change(`/api/intentions/${rm.dataset.remove}/links?${param}=${id}`, { method: 'DELETE' }, 'Removed');
   };
 }

@@ -1,10 +1,10 @@
-// An objective's card (#450): its statement, its state, and what serves it.
-// Cards are links to /objectives/<id>. See docs/ux-object-model-design.md, ORCA round 4.
+// An intention's card (#450): its statement, its state, and what serves it.
+// Cards are links to /intentions/<id>. See docs/ux-object-model-design.md, ORCA round 4.
 
 import { escHtml, relTime } from '../../util.js';
 
-export const STATES = ['active', 'faded', 'reached', 'discarded'];
-export const STATE_WORDS = { active: 'Active', faded: 'Faded', reached: 'Reached', discarded: 'Discarded' };
+export const STATES = ['active', 'faded', 'realised', 'discarded'];
+export const STATE_WORDS = { active: 'Active', faded: 'Faded', realised: 'Realised', discarded: 'Discarded' };
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -24,17 +24,17 @@ export function servingLine(links) {
   return parts.join(' · ') || 'Nothing serves it yet';
 }
 
-export function renderObjectiveCard(o) {
+export function renderIntentionCard(o) {
   const card = document.createElement('a');
-  card.className = 'item-card objective-card';
-  card.href = `/objectives/${o.id}`;
+  card.className = 'item-card intention-card';
+  card.href = `/intentions/${o.id}`;
   card.innerHTML = `
     <div class="item-card-header">
       <span class="item-title">${escHtml(o.statement)}</span>
       <span class="item-date">${relTime(utc(o.updated_at))}</span>
     </div>
     <div class="item-footer">
-      <span class="objective-tag objective-state-${o.state}">${STATE_WORDS[o.state] || escHtml(o.state)}</span>
+      <span class="intention-tag intention-state-${o.state}">${STATE_WORDS[o.state] || escHtml(o.state)}</span>
       <span>${escHtml(servingLine(o.links))}</span>
     </div>`;
   return card;

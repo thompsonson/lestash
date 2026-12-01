@@ -1,11 +1,11 @@
-// An objective's history (#450), read as changes, not records. Each saved record is
-// the objective as it was before a change; comparing it with the next one says what
+// An intention's history (#450), read as changes, not records. Each saved record is
+// the intention as it was before a change; comparing it with the next one says what
 // changed: "Revised (version 2 → 3)", "Linked Paper as a landmark", "Faded".
 
 import { escHtml, dateText } from '../../util.js';
 import { STATE_WORDS, utc } from './card.js';
 
-// The reasons core/objectives.py saves when you give none
+// The reasons core/intentions.py saves when you give none
 const DEFAULT_REASONS = new Set([
   'revised', 'linked', 'linked as a landmark', 'made a landmark', 'landmark removed', 'unlinked',
 ]);
@@ -36,7 +36,7 @@ export function changesBetween(before, after, nameOf) {
   return lines;
 }
 
-// `history` newest first; `current` the objective now. Names come from its links today;
+// `history` newest first; `current` the intention now. Names come from its links today;
 // a thing no longer linked is named by its kind and id.
 export function historyHtml(history, current) {
   if (!history.length) return '<div class="muted">No changes yet.</div>';
@@ -58,13 +58,13 @@ export function historyHtml(history, current) {
     const text = lines.length ? lines.map(escHtml).join('; ') : escHtml(h.reason || 'Changed');
     // Your own reason, not the one LeStash gives a change by default
     const reason = h.reason && lines.length && !isDefault(h.reason) ? `<span class="muted"> · ${escHtml(h.reason)}</span>` : '';
-    return `<li class="objective-change">
+    return `<li class="intention-change">
       <details>
         <summary>${text}${reason} <span class="muted">· ${escHtml(dateText(utc(h.changed_at)))}</span></summary>
-        <div class="objective-record muted">Before: “${escHtml(h.statement)}”, version ${h.version},
+        <div class="intention-record muted">Before: “${escHtml(h.statement)}”, version ${h.version},
           ${escHtml(STATE_WORDS[h.state] || h.state)}, ${h.links.length} linked</div>
       </details>
     </li>`;
   });
-  return `<ul class="objective-history">${rows.join('')}</ul>`;
+  return `<ul class="intention-history">${rows.join('')}</ul>`;
 }

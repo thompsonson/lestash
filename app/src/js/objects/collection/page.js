@@ -5,7 +5,7 @@
 import { api } from '../../api.js';
 import { escHtml, dateText } from '../../util.js';
 import { renderCard } from '../item/card.js';
-import { servesSectionHtml, loadServes } from '../objective/serves.js';
+import { servesSectionHtml, loadServes } from '../intention/serves.js';
 
 // SQLite writes UTC without a zone; read it as UTC
 function utc(text) {

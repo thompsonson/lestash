@@ -1,6 +1,6 @@
-// An objective's page (#450): its statement and version, one control for its state,
+// An intention's page (#450): its statement and version, one control for its state,
 // then what serves it: landmarks first, then items by kind, then collections; its
-// history last, collapsed. There is no Delete: objectives are never deleted.
+// history last, collapsed. There is no Delete: intentions are never deleted.
 // See docs/ux-object-model-design.md, ORCA round 4.
 
 import { api } from '../../api.js';
@@ -17,7 +17,7 @@ async function allItems(id, landmark) {
   const items = [];
   let total = 0;
   do {
-    const data = await api(`/api/items?objective=${id}&landmark=${landmark}&limit=${PAGE}&offset=${items.length}`);
+    const data = await api(`/api/items?intention=${id}&landmark=${landmark}&limit=${PAGE}&offset=${items.length}`);
     total = data.total;
     items.push(...data.items);
     if (!data.items.length) break;
@@ -31,13 +31,13 @@ function stateControl(o) {
     const on = s === o.state;
     return `<button type="button" class="chip${on ? ' on' : ''}" data-state="${s}" aria-pressed="${on}">${STATE_WORDS[s]}</button>`;
   }).join('');
-  return `<div class="chips objective-states" role="group" aria-label="State">${buttons}</div>`;
+  return `<div class="chips intention-states" role="group" aria-label="State">${buttons}</div>`;
 }
 
 // One row: the thing's card, then its role and a way to remove it
 function row(card, { landmark, onLandmark, onRemove }) {
   const li = document.createElement('div');
-  li.className = 'collection-item objective-link';
+  li.className = 'collection-item intention-link';
   li.appendChild(card);
   const actions = document.createElement('div');
   actions.className = 'collection-moves';
@@ -54,7 +54,7 @@ function row(card, { landmark, onLandmark, onRemove }) {
   const x = document.createElement('button');
   x.type = 'button';
   x.textContent = '✕';
-  x.title = 'Remove: it no longer serves this objective';
+  x.title = 'Remove: it no longer serves this intention';
   x.setAttribute('aria-label', x.title);
   x.addEventListener('click', onRemove);
   actions.appendChild(x);
@@ -76,8 +76,8 @@ let drawing = 0;
 
 // `redraw`: after a change, the page stays as it is until the new one is ready, so
 // your place on it is kept
-export async function drawObjective(id, container, { toast, redraw = false }) {
-  const here = `/objectives/${id}`;
+export async function drawIntention(id, container, { toast, redraw = false }) {
+  const here = `/intentions/${id}`;
   // A redraw after a change may come once you've gone elsewhere: leave that page be
   if (location.pathname !== here) return;
   const mine = ++drawing;
@@ -85,21 +85,21 @@ export async function drawObjective(id, container, { toast, redraw = false }) {
   let o, landmarks, items, history;
   try {
     [o, landmarks, items, history] = await Promise.all([
-      api(`/api/objectives/${id}`),
+      api(`/api/intentions/${id}`),
       allItems(id, true),
       allItems(id, false),
-      api(`/api/objectives/${id}/history`),
+      api(`/api/intentions/${id}/history`),
     ]);
   } catch (e) {
     if (mine !== drawing) return;
     if (redraw) { toast('Could not reload: ' + e.message, 'error'); return; }
     if (location.pathname === here) {
-      container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this objective: ${escHtml(e.message)}</div>`;
+      container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this intention: ${escHtml(e.message)}</div>`;
     }
     return;
   }
   if (mine !== drawing || location.pathname !== here) return;
-  const again = () => drawObjective(id, container, { toast, redraw: true });
+  const again = () => drawIntention(id, container, { toast, redraw: true });
   const change = async (path, init, done) => {
     try {
       await api(path, init);
@@ -111,69 +111,69 @@ export async function drawObjective(id, container, { toast, redraw = false }) {
   };
 
   const collections = o.links.filter(l => l.collection_id !== null);
-  const historyOpen = redraw && !!container.querySelector('.objective-history-section[open]');
+  const historyOpen = redraw && !!container.querySelector('.intention-history-section[open]');
   container.innerHTML = `
-    <div class="item-view-title"><span class="kind-icon" aria-hidden="true">◎</span> <span id="objective-statement">${escHtml(o.statement)}</span></div>
-    <div class="item-view-meta">Objective · version ${o.version}
-      <button type="button" class="link-btn" id="objective-revise">Revise</button></div>
-    <form class="objective-revise-form" id="objective-revise-form" hidden>
-      <textarea name="statement" rows="3" aria-label="The objective, in your words">${escHtml(o.statement)}</textarea>
+    <div class="item-view-title"><span class="kind-icon" aria-hidden="true">◎</span> <span id="intention-statement">${escHtml(o.statement)}</span></div>
+    <div class="item-view-meta">Intention · version ${o.version}
+      <button type="button" class="link-btn" id="intention-revise">Revise</button></div>
+    <form class="intention-revise-form" id="intention-revise-form" hidden>
+      <textarea name="statement" rows="3" aria-label="The intention, in your words">${escHtml(o.statement)}</textarea>
       <div class="copy-form-actions">
         <button class="sync-btn" type="submit">Save as version ${o.version + 1}</button>
-        <button class="sync-btn" type="button" id="objective-revise-cancel">Cancel</button>
+        <button class="sync-btn" type="button" id="intention-revise-cancel">Cancel</button>
       </div>
     </form>
     ${stateControl(o)}
     <div class="item-view-children">
       <div class="item-view-children-title">Landmarks <span class="muted">· ${landmarks.total}</span></div>
-      <div class="item-list" id="objective-landmarks"></div>
+      <div class="item-list" id="intention-landmarks"></div>
     </div>
-    <div class="item-view-children" id="objective-items"></div>
+    <div class="item-view-children" id="intention-items"></div>
     <div class="item-view-children">
       <div class="item-view-children-title">Collections <span class="muted">· ${collections.length}</span></div>
-      <div class="item-list" id="objective-collections"></div>
-      <div class="filters"><select id="objective-add-collection" aria-label="Add a collection that serves it"><option value="">+ Add a collection…</option></select></div>
+      <div class="item-list" id="intention-collections"></div>
+      <div class="filters"><select id="intention-add-collection" aria-label="Add a collection that serves it"><option value="">+ Add a collection…</option></select></div>
     </div>
     <div class="item-view-children">
       <div class="item-view-children-title">Add an item</div>
-      <div class="filters objective-search"><input type="text" id="objective-add-search" placeholder="Search items…" aria-label="Search items to add" oninput="attachPickerSearch('objective-add', this.value)"></div>
-      <div id="objective-add-results" class="objective-picker-results" style="display:none"></div>
-      <div id="objective-add-selected" class="objective-picker-selected" style="display:none"></div>
+      <div class="filters intention-search"><input type="text" id="intention-add-search" placeholder="Search items…" aria-label="Search items to add" oninput="attachPickerSearch('intention-add', this.value)"></div>
+      <div id="intention-add-results" class="intention-picker-results" style="display:none"></div>
+      <div id="intention-add-selected" class="intention-picker-selected" style="display:none"></div>
       <div class="copy-form-actions">
-        <button class="sync-btn" type="button" id="objective-add-item">Add</button>
-        <button class="sync-btn" type="button" id="objective-add-landmark">Add as a landmark</button>
+        <button class="sync-btn" type="button" id="intention-add-item">Add</button>
+        <button class="sync-btn" type="button" id="intention-add-landmark">Add as a landmark</button>
       </div>
     </div>
-    <details class="item-view-children objective-history-section"${historyOpen ? ' open' : ''}>
+    <details class="item-view-children intention-history-section"${historyOpen ? ' open' : ''}>
       <summary class="item-view-children-title">History <span class="muted">· ${history.length} ${history.length === 1 ? 'change' : 'changes'}</span></summary>
       ${historyHtml(history, o)}
     </details>`;
 
   // Revise: a new version, the old one kept in history
-  const form = container.querySelector('#objective-revise-form');
-  container.querySelector('#objective-revise').addEventListener('click', () => { form.hidden = false; form.statement.focus(); });
-  container.querySelector('#objective-revise-cancel').addEventListener('click', () => { form.hidden = true; });
+  const form = container.querySelector('#intention-revise-form');
+  container.querySelector('#intention-revise').addEventListener('click', () => { form.hidden = false; form.statement.focus(); });
+  container.querySelector('#intention-revise-cancel').addEventListener('click', () => { form.hidden = true; });
   form.addEventListener('submit', e => {
     e.preventDefault();
-    change(`/api/objectives/${id}`, { ...json({ statement: form.statement.value }), method: 'PATCH' }, 'Revised');
+    change(`/api/intentions/${id}`, { ...json({ statement: form.statement.value }), method: 'PATCH' }, 'Revised');
   });
 
   // State: any to any, at once; history keeps the old one, so nothing asks first
-  container.querySelector('.objective-states').addEventListener('click', e => {
+  container.querySelector('.intention-states').addEventListener('click', e => {
     const b = e.target.closest('button[data-state]');
     if (!b || b.dataset.state === o.state) return;
-    change(`/api/objectives/${id}`, { ...json({ state: b.dataset.state }), method: 'PATCH' }, STATE_WORDS[b.dataset.state]);
+    change(`/api/intentions/${id}`, { ...json({ state: b.dataset.state }), method: 'PATCH' }, STATE_WORDS[b.dataset.state]);
   });
 
-  const setLink = (body, done) => change(`/api/objectives/${id}/links`, json(body), done);
-  const removeLink = (param, done) => change(`/api/objectives/${id}/links?${param}`, { method: 'DELETE' }, done);
+  const setLink = (body, done) => change(`/api/intentions/${id}/links`, json(body), done);
+  const removeLink = (param, done) => change(`/api/intentions/${id}/links?${param}`, { method: 'DELETE' }, done);
   const itemRow = (item, landmark) => row(renderCard(item), {
     landmark,
     onLandmark: () => setLink({ item_id: item.id, landmark: !landmark }, landmark ? 'No longer a landmark' : 'Now a landmark'),
     onRemove: () => removeLink(`item_id=${item.id}`, 'Removed'),
   });
 
-  const lmList = container.querySelector('#objective-landmarks');
+  const lmList = container.querySelector('#intention-landmarks');
   landmarks.items.forEach(item => lmList.appendChild(itemRow(item, true)));
   if (!landmarks.total) lmList.innerHTML = '<div class="muted">No landmarks yet. Mark an item ☆ below, or from its page.</div>';
 
@@ -184,23 +184,23 @@ export async function drawObjective(id, container, { toast, redraw = false }) {
     if (!byKind.has(k)) byKind.set(k, []);
     byKind.get(k).push(item);
   }
-  const itemsBox = container.querySelector('#objective-items');
+  const itemsBox = container.querySelector('#intention-items');
   itemsBox.innerHTML = `<div class="item-view-children-title">Items <span class="muted">· ${items.total}</span></div>`;
   if (!items.total) itemsBox.insertAdjacentHTML('beforeend', '<div class="muted">No other items yet.</div>');
   for (const [kind, list] of byKind) {
-    itemsBox.insertAdjacentHTML('beforeend', `<div class="objective-kind muted">${escHtml(kind)} · ${list.length}</div>`);
+    itemsBox.insertAdjacentHTML('beforeend', `<div class="intention-kind muted">${escHtml(kind)} · ${list.length}</div>`);
     const box = document.createElement('div');
     box.className = 'item-list';
     list.forEach(item => box.appendChild(itemRow(item, false)));
     itemsBox.appendChild(box);
   }
 
-  const collList = container.querySelector('#objective-collections');
+  const collList = container.querySelector('#intention-collections');
   collections.forEach(link => collList.appendChild(row(collectionCard(link), {
     onRemove: () => removeLink(`collection_id=${link.collection_id}`, 'Removed'),
   })));
   if (!collections.length) collList.innerHTML = '<div class="muted">No collections yet.</div>';
-  const pick = container.querySelector('#objective-add-collection');
+  const pick = container.querySelector('#intention-add-collection');
   api('/api/collections').then(all => {
     const linked = new Set(collections.map(l => l.collection_id));
     pick.insertAdjacentHTML('beforeend', all.filter(c => !linked.has(c.id))
@@ -211,12 +211,12 @@ export async function drawObjective(id, container, { toast, redraw = false }) {
   });
 
   // Add an item: the picker the share dialogs use
-  attachPickerReset('objective-add');
-  container.querySelector('#objective-add-search').addEventListener('focus', () => attachPickerSuggest('objective-add'), { once: true });
+  attachPickerReset('intention-add');
+  container.querySelector('#intention-add-search').addEventListener('focus', () => attachPickerSuggest('intention-add'), { once: true });
   // Add leaves a landmark one already linked as it is; Add as a landmark makes it one
-  for (const [btn, landmark] of [['#objective-add-item', null], ['#objective-add-landmark', true]]) {
+  for (const [btn, landmark] of [['#intention-add-item', null], ['#intention-add-landmark', true]]) {
     container.querySelector(btn).addEventListener('click', () => {
-      const itemId = attachPickerGetId('objective-add');
+      const itemId = attachPickerGetId('intention-add');
       if (!itemId) { toast('Pick an item first', 'error'); return; }
       const body = landmark ? { item_id: itemId, landmark } : { item_id: itemId };
       setLink(body, landmark ? 'Added as a landmark' : 'Added');
