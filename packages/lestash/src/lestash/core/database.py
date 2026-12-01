@@ -1127,7 +1127,8 @@ def _migrate_43(conn: sqlite3.Connection) -> None:
 
     SQLite can't change a CHECK in place, so the three tables are made anew, their rows
     copied with the same ids, and the old tables dropped, all in one transaction. A
-    history row that saved the state reached says realised: the same state, renamed.
+    history row that saved the state reached says realised: the same state, renamed. So
+    does the reason set_state gives by default; a reason given in your words is kept.
     A rerun from an earlier version finds migration 42's tables empty: nothing is copied.
     """
     if conn.in_transaction:
@@ -1150,8 +1151,9 @@ def _migrate_43(conn: sqlite3.Connection) -> None:
             "INSERT INTO intention_history (id, intention_id, statement_old, version_old, "
             "stance_old, state_old, links_old, changed_at, change_reason) SELECT id, "
             f"objective_id, statement_old, version_old, stance_old, "
-            f"{realised.format('state_old')}, links_old, changed_at, change_reason "
-            "FROM objective_history"
+            f"{realised.format('state_old')}, links_old, changed_at, "
+            "CASE change_reason WHEN 'state: reached' THEN 'state: realised' "
+            "ELSE change_reason END FROM objective_history"
         )
         # Children first: each refers to objectives. Their triggers and indexes go with them
         for table in ("objective_history", "objective_links", "objectives"):

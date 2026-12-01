@@ -409,8 +409,9 @@ def test_migration_43_renames_objectives_and_keeps_every_row(test_db) -> None:
         )
         conn.execute(
             "INSERT INTO objective_history (objective_id, statement_old, version_old, "
-            "stance_old, state_old, links_old) VALUES (7, 'first', 1, 'current', 'reached', "
-            "'[]'), (9, 'second', 1, 'current', 'active', '[]')"
+            "stance_old, state_old, links_old, change_reason) VALUES "
+            "(7, 'first', 1, 'current', 'reached', '[]', 'state: reached'), "
+            "(9, 'second', 1, 'current', 'active', '[]', 'reached it at last')"
         )
         conn.commit()
 
@@ -423,9 +424,13 @@ def test_migration_43_renames_objectives_and_keeps_every_row(test_db) -> None:
         )
         assert [tuple(r) for r in links] == [(7, item, None, 1), (9, None, collection, 0)]
         history = conn.execute(
-            "SELECT intention_id, state_old FROM intention_history ORDER BY intention_id"
+            "SELECT intention_id, state_old, change_reason FROM intention_history "
+            "ORDER BY intention_id"
         )
-        assert [tuple(r) for r in history] == [(7, "realised"), (9, "active")]
+        assert [tuple(r) for r in history] == [
+            (7, "realised", "state: realised"),
+            (9, "active", "reached it at last"),  # your words are kept
+        ]
         gone = conn.execute(
             "SELECT name FROM sqlite_master WHERE name LIKE '%objective%'"
         ).fetchall()
