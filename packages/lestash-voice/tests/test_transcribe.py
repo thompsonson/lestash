@@ -45,7 +45,7 @@ class TestTranscribeFile:
         assert result.language == "en"
         assert result.duration_seconds == 5.5
         assert result.model == "base.en"
-        mock_model.transcribe.assert_called_once_with(str(audio_file))
+        mock_model.transcribe.assert_called_once_with(str(audio_file), vad_filter=True)
 
     def test_transcribe_empty(self, tmp_path):
         """Should return empty text when no speech detected."""
@@ -63,6 +63,35 @@ class TestTranscribeFile:
 
         assert result.text == ""
         assert result.duration_seconds == 2.0
+
+
+class TestSilence:
+    """Silence gives no text, with the real model (#454). Skipped where it isn't downloaded."""
+
+    def test_silence_invents_nothing(self, tmp_path, monkeypatch):
+        import os
+        import pwd
+        import wave
+        from pathlib import Path
+
+        from lestash_voice import transcribe
+        from lestash_voice.transcribe import DEFAULT_MODEL
+
+        # Tests run with HOME in a temporary folder; the model is in the real one
+        models = Path(pwd.getpwuid(os.getuid()).pw_dir) / ".cache/lestash/whisper-models"
+        if not any(models.glob(f"*{DEFAULT_MODEL}")):
+            pytest.skip(f"Whisper model {DEFAULT_MODEL} is not downloaded")
+        monkeypatch.setattr(transcribe, "get_model_path", lambda: models)
+        audio_file = tmp_path / "pause.wav"
+        with wave.open(str(audio_file), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes(b"\x00\x00" * 16000 * 20)  # 20 s of silence
+
+        result = transcribe_file(audio_file)
+
+        assert result.text == ""
 
 
 class TestVoiceSource:
