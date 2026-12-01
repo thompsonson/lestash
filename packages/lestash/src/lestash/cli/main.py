@@ -9,9 +9,9 @@ from lestash.cli import (
     embeddings,
     enrich,
     google,
+    intentions,
     items,
     media,
-    objectives,
     pdf,
     profiles,
     sources,
@@ -39,7 +39,7 @@ app.add_typer(media.app, name="media")
 app.add_typer(db.app, name="db")
 app.add_typer(enrich.app, name="enrich")
 app.add_typer(pdf.app, name="pdf")
-app.add_typer(objectives.app, name="objectives")
+app.add_typer(intentions.app, name="intentions")
 
 
 def register_plugin_commands() -> None:

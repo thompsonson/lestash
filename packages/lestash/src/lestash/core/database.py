@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Current schema version - increment when adding migrations
-SCHEMA_VERSION = 42
+SCHEMA_VERSION = 43
 
 # Base schema (version 0) - applied to new databases
 SCHEMA = """
@@ -946,6 +946,13 @@ MIGRATIONS = [
         END;
         """,
     ),
+    (
+        43,
+        "Rename objectives to intentions, and the state reached to realised",
+        # Run in apply_migrations (_migrate_43): the tables are rebuilt to change the
+        # state's CHECK, so it runs in one transaction.
+        "",
+    ),
 ]
 
 
@@ -1053,6 +1060,107 @@ def _migrate_41(conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM item_history WHERE id > ?", (history_before,))
         logger.info(f"Migration 41: sorted the metadata keys of {len(updates)} items")
         set_schema_version(conn, 41)
+
+
+# The intention tables as migration 43 makes them. Migration 42 made them as objectives;
+# what changed is the names and the state reached, now realised
+INTENTION_TABLES = (
+    """CREATE TABLE IF NOT EXISTS intentions (
+        id INTEGER PRIMARY KEY,
+        statement TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        stance TEXT NOT NULL DEFAULT 'current' CHECK (stance IN ('current')),
+        state TEXT NOT NULL DEFAULT 'active'
+            CHECK (state IN ('active', 'faded', 'realised', 'discarded')),
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )""",
+    # What serves an intention: an item or a collection, one link each. Only an item's
+    # link can be a landmark. RESTRICT: an item leaves only by a merge, which moves its
+    # links first, and collections are not deleted
+    """CREATE TABLE IF NOT EXISTS intention_links (
+        id INTEGER PRIMARY KEY,
+        intention_id INTEGER NOT NULL REFERENCES intentions(id),
+        item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT,
+        collection_id INTEGER REFERENCES collections(id) ON DELETE RESTRICT,
+        landmark INTEGER NOT NULL DEFAULT 0 CHECK (landmark IN (0, 1)),
+        added_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK ((item_id IS NULL) != (collection_id IS NULL)),
+        CHECK (landmark = 0 OR item_id IS NOT NULL)
+    )""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS idx_intention_links_item
+        ON intention_links(intention_id, item_id) WHERE item_id IS NOT NULL""",
+    """CREATE UNIQUE INDEX IF NOT EXISTS idx_intention_links_collection
+        ON intention_links(intention_id, collection_id) WHERE collection_id IS NOT NULL""",
+    "CREATE INDEX IF NOT EXISTS idx_intention_links_by_item ON intention_links(item_id)",
+    """CREATE INDEX IF NOT EXISTS idx_intention_links_by_collection
+        ON intention_links(collection_id)""",
+    # The whole record before each change: statement, stance, state and links
+    """CREATE TABLE IF NOT EXISTS intention_history (
+        id INTEGER PRIMARY KEY,
+        intention_id INTEGER NOT NULL REFERENCES intentions(id),
+        statement_old TEXT NOT NULL,
+        version_old INTEGER NOT NULL,
+        stance_old TEXT NOT NULL,
+        state_old TEXT NOT NULL,
+        links_old TEXT NOT NULL,
+        changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        change_reason TEXT
+    )""",
+    """CREATE INDEX IF NOT EXISTS idx_intention_history_intention
+        ON intention_history(intention_id)""",
+)
+
+# Intentions are never deleted, and their history only grows
+INTENTION_TRIGGERS = (
+    """CREATE TRIGGER IF NOT EXISTS intentions_never_deleted BEFORE DELETE ON intentions
+    BEGIN SELECT RAISE(ABORT, 'intentions are never deleted'); END""",
+    """CREATE TRIGGER IF NOT EXISTS intention_history_no_update BEFORE UPDATE ON intention_history
+    BEGIN SELECT RAISE(ABORT, 'intention history only grows'); END""",
+    """CREATE TRIGGER IF NOT EXISTS intention_history_no_delete BEFORE DELETE ON intention_history
+    BEGIN SELECT RAISE(ABORT, 'intention history only grows'); END""",
+)
+
+
+def _migrate_43(conn: sqlite3.Connection) -> None:
+    """Rename objectives to intentions, and the state reached to realised.
+
+    SQLite can't change a CHECK in place, so the three tables are made anew, their rows
+    copied with the same ids, and the old tables dropped, all in one transaction. A
+    history row that saved the state reached says realised: the same state, renamed.
+    A rerun from an earlier version finds migration 42's tables empty: nothing is copied.
+    """
+    if conn.in_transaction:
+        conn.commit()
+    realised = "CASE {0} WHEN 'reached' THEN 'realised' ELSE {0} END"
+    with write_transaction(conn):
+        for ddl in INTENTION_TABLES:
+            conn.execute(ddl)
+        conn.execute(
+            "INSERT INTO intentions (id, statement, version, stance, state, created_at, "
+            f"updated_at) SELECT id, statement, version, stance, {realised.format('state')}, "
+            "created_at, updated_at FROM objectives"
+        )
+        conn.execute(
+            "INSERT INTO intention_links (id, intention_id, item_id, collection_id, landmark, "
+            "added_at) SELECT id, objective_id, item_id, collection_id, landmark, added_at "
+            "FROM objective_links"
+        )
+        conn.execute(
+            "INSERT INTO intention_history (id, intention_id, statement_old, version_old, "
+            "stance_old, state_old, links_old, changed_at, change_reason) SELECT id, "
+            f"objective_id, statement_old, version_old, stance_old, "
+            f"{realised.format('state_old')}, links_old, changed_at, change_reason "
+            "FROM objective_history"
+        )
+        # Children first: each refers to objectives. Their triggers and indexes go with them
+        for table in ("objective_history", "objective_links", "objectives"):
+            conn.execute(f"DROP TABLE IF EXISTS {table}")
+        for ddl in INTENTION_TRIGGERS:
+            conn.execute(ddl)
+        count = conn.execute("SELECT COUNT(*) FROM intentions").fetchone()[0]
+        logger.info(f"Migration 43: {count} objectives are now intentions")
+        set_schema_version(conn, 43)
 
 
 MIGRATION_40_REASON = "migration 40: YouTube counts dropped (#413)"
@@ -1421,6 +1529,8 @@ def _apply_pending_migrations(conn: sqlite3.Connection) -> int:
                 _migrate_40(conn)  # likewise
             elif version == 41:
                 _migrate_41(conn)  # likewise
+            elif version == 43:
+                _migrate_43(conn)  # likewise
             else:
                 conn.executescript(sql)
                 if version == 22:

@@ -1,6 +1,6 @@
 # UX Object Model — an ORCA pass over the ontology
 
-Status: decisions taken 11 Nov 2026 (see "Decided"). Tracked in #268 (waypoints U1–U7). ORCA round 2 proposed 11 Nov 2026, closing with your walkthrough. ORCA round 3 (suggested themes) proposed 26 Nov 2026, closing with your walkthrough. ORCA round 4 (objectives) proposed 29 Nov 2026, closing with your walkthrough. Refs #257, #222.
+Status: decisions taken 11 Nov 2026 (see "Decided"). Tracked in #268 (waypoints U1–U7). ORCA round 2 proposed 11 Nov 2026, closing with your walkthrough. ORCA round 3 (suggested themes) proposed 26 Nov 2026, closing with your walkthrough. ORCA round 4 (intentions) proposed 29 Nov 2026, closing with your walkthrough. Refs #257, #222.
 
 ## Why
 
@@ -649,33 +649,33 @@ Tasks, on the phone then the desktop:
 Round 3 closes when the walkthrough has confirmed, changed or dropped each proposal above.
 The confirmed changes become build issues, as the next waypoints in #268.
 
-## ORCA round 4: objectives (29 Nov 2026)
+## ORCA round 4: intentions (29 Nov 2026)
 
-Round 4 takes one new object, the Objective (#449), through the ORCA steps.
-The model is "Objectives" in [`content-and-activity-ontology-design.md`](content-and-activity-ontology-design.md); its rules are fixed, and this round only decides how they show.
+Round 4 takes one new object, the Intention (#449), through the ORCA steps.
+The model is "Intentions" in [`content-and-activity-ontology-design.md`](content-and-activity-ontology-design.md); its rules are fixed, and this round only decides how they show.
 Everything below is **proposed** until your walkthrough confirms or changes it.
 Counts are from the live database on 29 Nov 2026, read-only: 26 collections, 2,422 stub items, 66 arXiv papers.
 
 ### What the walk found
 
-No screen shows an objective yet: #449 builds the tables, the API and `lestash objectives`, not the app.
-So the walk was through the places an objective would have to appear:
+No screen shows an intention yet: #449 builds the tables, the API and `lestash intentions`, not the app.
+So the walk was through the places an intention would have to appear:
 
 | # | Finding | Heuristic |
 |---|---|---|
-| J1 | Nothing in the app shows an objective; only the CLI and the API reach one. | Visibility of system status |
-| J2 | The bar has Timeline, Library, People, Search and More. Collections sit under More, so an objective put beside them would be two taps from anywhere. | Recognition over recall |
-| J3 | An item or collection page has no place for what it serves, so a link would show from the objective's end only. | Round 2's both-ends rule |
+| J1 | Nothing in the app shows an intention; only the CLI and the API reach one. | Visibility of system status |
+| J2 | The bar has Timeline, Library, People, Search and More. Collections sit under More, so an intention put beside them would be two taps from anywhere. | Recognition over recall |
+| J3 | An item or collection page has no place for what it serves, so a link would show from the intention's end only. | Round 2's both-ends rule |
 | J4 | "Landmark" is a role on a link, not a kind of item. A screen that lists landmarks as their own shelf would teach the wrong model. | Match with the real world |
 | J5 | History is the whole record before each change. Shown raw, a merge or a state move reads as a wall of links. | Aesthetic and minimalist design |
 | J6 | A state move is one tap and can't be undone except by moving back. Nothing should ask "Are you sure?" for it, as nothing is lost: history keeps the old record. | User control and freedom; error prevention |
 
 ### 1. Objects
 
-- **Objective becomes an object**, with a card and a page.
+- **Intention becomes an object**, with a card and a page.
   - It is made by you, never suggested.
   - It is never deleted, so its page has no Delete; *discarded* is a state, not an end.
-- **Landmark is not an object.** It is a badge on an item's link to one objective. The same item can be a landmark of one objective and plain on another.
+- **Landmark is not an object.** It is a badge on an item's link to one intention. The same item can be a landmark of one intention and plain on another.
 - **How it differs from what groups items already:**
 
 | Object | Made by | Says |
@@ -683,40 +683,40 @@ So the walk was through the places an objective would have to appear:
 | Topic | you, a tag at a time | what an item is about |
 | Collection | you, choosing items | what you gathered, in a reading order |
 | Theme | LeStash, from related items | what seems to belong together |
-| Objective | you, in your words | what the work is for |
+| Intention | you, in your words | what the work is for |
 
-- **Address:** `/objectives` lists them; `/objectives/<id>` is one objective. Its id never changes, as it is never deleted.
+- **Address:** `/intentions` lists them; `/intentions/<id>` is one intention. Its id never changes, as it is never deleted.
 
 ### 2. Relationships, both ends
 
-| Relationship | From the objective | From the other end | Now |
+| Relationship | From the intention | From the other end | Now |
 |---|---|---|---|
-| Item serves | its page: Landmarks first, then items by kind, with card faces | item page: "Serves *objective*", with a Landmark badge where it is one | neither |
-| Collection serves | its page: Collections, each with its item count | collection page: "Serves *objective*" | neither |
+| Item serves | its page: Landmarks first, then items by kind, with card faces | item page: "Serves *intention*", with a Landmark badge where it is one | neither |
+| Collection serves | its page: Collections, each with its item count | collection page: "Serves *intention*" | neither |
 | Stub serves | as an item, by what is known of it | the stub's page, as an item | neither |
-| Objective's history | its page: a History section, newest first | — | API and CLI only |
+| Intention's history | its page: a History section, newest first | — | API and CLI only |
 | Merged item | links move to the kept item; history names the merge | — | built in #449 |
 
 ### 3. Actions
 
 | Action | Where | Now |
 |---|---|---|
-| Browse objectives | More, then a place of its own if you use it often | ✗ |
-| Create an objective | the list | CLI, API |
+| Browse intentions | More, then a place of its own if you use it often | ✗ |
+| Create an intention | the list | CLI, API |
 | Revise the statement | its page; a new version | CLI, API |
-| Move state: active, faded, reached, discarded | its page, one control, any to any | CLI, API |
-| Link an item | item page Add › "Serves an objective…", and the objective page's Add | CLI, API |
-| Link a collection | collection page, and the objective page's Add | CLI, API |
-| Mark or unmark a landmark | on the item's row in the objective page; on the item page's "Serves" line | CLI, API |
+| Move state: active, faded, realised, discarded | its page, one control, any to any | CLI, API |
+| Link an item | item page Add › "Serves an intention…", and the intention page's Add | CLI, API |
+| Link a collection | collection page, and the intention page's Add | CLI, API |
+| Mark or unmark a landmark | on the item's row in the intention page; on the item page's "Serves" line | CLI, API |
 | Remove a link | the row's menu | CLI, API |
 | See history | its page, collapsed | CLI, API |
-| Delete | none: objectives are never deleted, and collections are not deleted | — |
+| Delete | none: intentions are never deleted, and collections are not deleted | — |
 
 ### 4. Attributes and ranking
 
 - **Card leads with:** the statement; then the state; then "N landmarks · N items · N collections".
 - **Page leads with:** the statement and its version, the state control, then Landmarks, Items by kind, Collections, and History last.
-- **List order:** active first, then faded, reached and discarded, each most recently changed first. Faded and discarded collapse under their names.
+- **List order:** active first, then faded, realised and discarded, each most recently changed first. Faded and discarded collapse under their names.
 - **History rows:** one line each, read as a change, not a record: "Revised (version 2 → 3)", "Linked *Paper* as a landmark", "Faded", "Merge: item 12 into 40". The whole record opens on tap.
 - **Stance:** not shown while "current" is the only one.
 
@@ -724,22 +724,23 @@ So the walk was through the places an objective would have to appear:
 
 | Object | Say | Don't say |
 |---|---|---|
-| Objective | Objective | goal, aim, theme, project |
-| Landmark | Landmark, as a badge: "Landmark of *objective*" | key item, pin, favourite |
+| Intention | Intention | objective (its first name, until 1 Dec 2026), goal, aim, theme, project |
+| Landmark | Landmark, as a badge: "Landmark of *intention*" | key item, pin, favourite |
 | Serves | Serves | belongs to, in, tagged |
 | Faded | Faded | archived, paused, set aside |
+| Realised | Realised | reached, done, completed |
 | Discarded | Discarded | deleted, removed |
 
 ### 6. Your think-aloud walkthrough
 
 Tasks, on the phone then the desktop:
-1. Create an objective for something you're working on, in your own words.
-2. From a paper's page, say that it serves the objective, as a landmark.
-3. From a collection's page, say that it serves the objective.
-4. Open the objective and find its landmarks, then its other items.
+1. Create an intention for something you're working on, in your own words.
+2. From a paper's page, say that it serves the intention, as a landmark.
+3. From a collection's page, say that it serves the intention.
+4. Open the intention and find its landmarks, then its other items.
 5. Revise the statement, then find the old wording.
-6. Fade the objective, then bring it back.
-7. From the paper's page, find every objective it serves.
+6. Fade the intention, then bring it back.
+7. From the paper's page, find every intention it serves.
 
 Round 4 closes when the walkthrough has confirmed, changed or dropped each proposal above.
 The confirmed changes become build issues, as the next waypoints in #268.

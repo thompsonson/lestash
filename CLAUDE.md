@@ -30,7 +30,7 @@ cd app && npx tauri dev    # Run desktop app
 Run as `uv run lestash <group> <command>` from the main checkout; `--help` on any group lists the rest.
 
 - **Command groups:**
-  - Data: `items`, `sources`, `pdf`, `media`, `profiles`, `objectives`.
+  - Data: `items`, `sources`, `pdf`, `media`, `profiles`, `intentions`.
   - Background work: `embeddings`, `enrich`.
   - Admin: `db`, `config`.
   - Accounts and sources: `google`, and one group per source, such as `youtube`, `linkedin`, `gmail` or `kobo`.

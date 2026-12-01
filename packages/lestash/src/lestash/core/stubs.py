@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from lestash.core.database import dump_metadata
-from lestash.core.objectives import move_links
+from lestash.core.intentions import move_links
 
 STUB_PREFIX = "stub:"
 
@@ -68,8 +68,8 @@ def merge_item(
     A link, activity, tag, collection entry or person the item already has stays as it is; the
     merged copy's goes with it. A link between the two becomes a link to itself, and
     is dropped. Media move only to an item with none, so a copy's media are not added
-    twice. Objective links move too, keeping a landmark if either link was one
-    (core/objectives.py). With stub_only, a held item is left as it is: nothing moves
+    twice. Intention links move too, keeping a landmark if either link was one
+    (core/intentions.py). With stub_only, a held item is left as it is: nothing moves
     and nothing is deleted, so a merge always removes the merged item (#448). Returns
     the ids of the children moved, whose history the caller tags. The caller commits.
     """

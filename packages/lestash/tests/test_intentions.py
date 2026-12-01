@@ -1,7 +1,8 @@
-"""Objectives: one test per rule of the conformance list.
+"""Intentions: one test per rule of the conformance list.
 
-The model is atomicguard's docs/design/models/lestash/objectives/ at e592dfa; each test
-names the rule it checks, and the page ids it cites.
+The model is atomicguard's docs/design/models/lestash/objectives/ at e592dfa, written when
+intentions were called objectives; each test names the rule it checks, and the page ids
+it cites.
 """
 
 from __future__ import annotations
@@ -12,9 +13,9 @@ from collections.abc import Iterator
 from itertools import permutations
 
 import pytest
-from lestash.core import objectives as core
+from lestash.core import intentions as core
 from lestash.core.database import get_connection
-from lestash.core.objectives import STATES, ObjectiveError, Thing
+from lestash.core.intentions import STATES, IntentionError, Thing
 from lestash.core.stubs import make_stub, merge_item, merge_stub
 
 
@@ -38,24 +39,24 @@ def _collection(conn: sqlite3.Connection, name: str = "c") -> int:
     ).fetchone()[0]
 
 
-def _links(conn: sqlite3.Connection, objective_id: int) -> dict[tuple[str, int], int]:
+def _links(conn: sqlite3.Connection, intention_id: int) -> dict[tuple[str, int], int]:
     return {
         (("item", r[0]) if r[0] is not None else ("collection", r[1])): r[2]
         for r in conn.execute(
-            "SELECT item_id, collection_id, landmark FROM objective_links WHERE objective_id = ?",
-            (objective_id,),
+            "SELECT item_id, collection_id, landmark FROM intention_links WHERE intention_id = ?",
+            (intention_id,),
         )
     }
 
 
-def _history_count(conn: sqlite3.Connection, objective_id: int) -> int:
+def _history_count(conn: sqlite3.Connection, intention_id: int) -> int:
     return conn.execute(
-        "SELECT COUNT(*) FROM objective_history WHERE objective_id = ?", (objective_id,)
+        "SELECT COUNT(*) FROM intention_history WHERE intention_id = ?", (intention_id,)
     ).fetchone()[0]
 
 
-def _record(conn: sqlite3.Connection, objective_id: int) -> dict:
-    o = core.get(conn, objective_id)
+def _record(conn: sqlite3.Connection, intention_id: int) -> dict:
+    o = core.get(conn, intention_id)
     links = list(
         (
             {"item_id": link.item_id, "landmark": int(link.landmark)}
@@ -74,8 +75,8 @@ def _record(conn: sqlite3.Connection, objective_id: int) -> dict:
     }
 
 
-def _last_saved(conn: sqlite3.Connection, objective_id: int) -> dict:
-    h = core.history(conn, objective_id)[0]
+def _last_saved(conn: sqlite3.Connection, intention_id: int) -> dict:
+    h = core.history(conn, intention_id)[0]
     return {
         "statement": h.statement,
         "version": h.version,
@@ -90,11 +91,11 @@ def _last_saved(conn: sqlite3.Connection, objective_id: int) -> dict:
 
 def test_landmark_on_items_only(conn) -> None:
     o, c = core.create(conn, "o"), _collection(conn)
-    with pytest.raises(ObjectiveError, match="only an item"):
+    with pytest.raises(IntentionError, match="only an item"):
         core.set_link(conn, o, Thing(collection_id=c), landmark=True)
     with pytest.raises(sqlite3.IntegrityError):  # and the database holds the rule too
         conn.execute(
-            "INSERT INTO objective_links (objective_id, collection_id, landmark) VALUES (?, ?, 1)",
+            "INSERT INTO intention_links (intention_id, collection_id, landmark) VALUES (?, ?, 1)",
             (o, c),
         )
     i = _item(conn, "a")
@@ -102,7 +103,7 @@ def test_landmark_on_items_only(conn) -> None:
     assert _links(conn, o) == {("item", i): 1}
 
 
-# LinksToLiveThings (G6a, G7a): no objective links to an item merged away
+# LinksToLiveThings (G6a, G7a): no intention links to an item merged away
 
 
 def test_links_to_live_things(conn) -> None:
@@ -111,7 +112,7 @@ def test_links_to_live_things(conn) -> None:
     core.set_link(conn, o, Thing(item_id=copy))
     merge_item(conn, copy, kept)
     gone = conn.execute(
-        "SELECT COUNT(*) FROM objective_links l LEFT JOIN items i ON i.id = l.item_id "
+        "SELECT COUNT(*) FROM intention_links l LEFT JOIN items i ON i.id = l.item_id "
         "WHERE l.item_id IS NOT NULL AND i.id IS NULL"
     ).fetchone()[0]
     assert gone == 0
@@ -120,7 +121,7 @@ def test_links_to_live_things(conn) -> None:
         conn.execute("DELETE FROM items WHERE id = ?", (kept,))
 
 
-# NeverDeleted (G10): objectives are never deleted
+# NeverDeleted (G10): intentions are never deleted
 
 
 def test_never_deleted(conn) -> None:
@@ -128,7 +129,7 @@ def test_never_deleted(conn) -> None:
     for state in STATES:
         core.set_state(conn, o, state)
         with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
-            conn.execute("DELETE FROM objectives WHERE id = ?", (o,))
+            conn.execute("DELETE FROM intentions WHERE id = ?", (o,))
     assert core.get(conn, o).id == o
 
 
@@ -139,9 +140,9 @@ def test_history_append_only(conn) -> None:
     o = core.create(conn, "o")
     core.revise(conn, o, "o, revised")
     with pytest.raises(sqlite3.IntegrityError, match="only grows"):
-        conn.execute("UPDATE objective_history SET statement_old = 'x'")
+        conn.execute("UPDATE intention_history SET statement_old = 'x'")
     with pytest.raises(sqlite3.IntegrityError, match="only grows"):
-        conn.execute("DELETE FROM objective_history")
+        conn.execute("DELETE FROM intention_history")
     assert _history_count(conn, o) == 1
 
 
@@ -175,7 +176,7 @@ def test_every_change_recorded(conn) -> None:
     assert _history_count(conn, o) == len(changes)
 
 
-def test_a_merge_saves_each_objective_it_changes(conn) -> None:
+def test_a_merge_saves_each_intention_it_changes(conn) -> None:
     o1, o2, untouched = core.create(conn, "o1"), core.create(conn, "o2"), core.create(conn, "o3")
     copy, kept = _item(conn, "copy"), _item(conn, "kept")
     core.set_link(conn, o1, Thing(item_id=copy))
@@ -237,10 +238,10 @@ def test_a_chain_of_merges_carries_a_link(conn) -> None:
     assert _links(conn, o) == {("item", i3): 1}
 
 
-# G8: one link per thing and objective
+# G8: one link per thing and intention
 
 
-def test_one_link_per_thing_and_objective(conn) -> None:
+def test_one_link_per_thing_and_intention(conn) -> None:
     o, i, c = core.create(conn, "o"), _item(conn, "a"), _collection(conn)
     core.set_link(conn, o, Thing(item_id=i))
     core.set_link(conn, o, Thing(item_id=i), landmark=True)
@@ -250,7 +251,7 @@ def test_one_link_per_thing_and_objective(conn) -> None:
     for column, value in (("item_id", i), ("collection_id", c)):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(
-                f"INSERT INTO objective_links (objective_id, {column}) VALUES (?, ?)", (o, value)
+                f"INSERT INTO intention_links (intention_id, {column}) VALUES (?, ?)", (o, value)
             )
 
 
@@ -345,12 +346,12 @@ def test_revising_makes_a_new_version_with_the_current_stance(conn) -> None:
     assert (got.version, got.stance, got.state) == (2, "current", "active")
     assert core.history(conn, o)[0].statement == "read the ontology papers"
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("UPDATE objectives SET stance = 'paused' WHERE id = ?", (o,))
-    with pytest.raises(ObjectiveError):
+        conn.execute("UPDATE intentions SET stance = 'paused' WHERE id = ?", (o,))
+    with pytest.raises(IntentionError):
         core.create(conn, "   ")
 
 
-def test_serving_lists_a_things_objectives(conn) -> None:
+def test_serving_lists_a_things_intentions(conn) -> None:
     o1, o2, i = core.create(conn, "o1"), core.create(conn, "o2"), _item(conn, "a")
     core.set_link(conn, o1, Thing(item_id=i), landmark=True)
     core.set_link(conn, o2, Thing(item_id=i))
@@ -381,3 +382,60 @@ def test_history_names_each_link_change(conn) -> None:
         "made a landmark",
         "linked",
     ]
+
+
+def test_migration_43_renames_objectives_and_keeps_every_row(test_db) -> None:
+    """Objectives become intentions with the same ids, links and history; the state
+    reached becomes realised, in the record and in its history."""
+    from lestash.core.database import MIGRATIONS, SCHEMA_VERSION, apply_migrations
+
+    with get_connection(test_db) as conn:
+        for table in ("intention_history", "intention_links", "intentions"):
+            conn.execute(f"DROP TABLE {table}")
+        conn.executescript(next(sql for v, _, sql in MIGRATIONS if v == 42))
+        conn.execute("PRAGMA user_version = 42")
+        item, collection = _item(conn, "a"), _collection(conn)
+        conn.execute(
+            "INSERT INTO objectives (id, statement, version, state) VALUES "
+            "(7, 'first', 2, 'reached'), (9, 'second', 1, 'faded')"
+        )
+        conn.execute(
+            "INSERT INTO objective_links (objective_id, item_id, landmark) VALUES (7, ?, 1)",
+            (item,),
+        )
+        conn.execute(
+            "INSERT INTO objective_links (objective_id, collection_id) VALUES (9, ?)",
+            (collection,),
+        )
+        conn.execute(
+            "INSERT INTO objective_history (objective_id, statement_old, version_old, "
+            "stance_old, state_old, links_old) VALUES (7, 'first', 1, 'current', 'reached', "
+            "'[]'), (9, 'second', 1, 'current', 'active', '[]')"
+        )
+        conn.commit()
+
+        assert apply_migrations(conn) == SCHEMA_VERSION - 42
+        rows = conn.execute("SELECT id, statement, version, state FROM intentions ORDER BY id")
+        assert [tuple(r) for r in rows] == [(7, "first", 2, "realised"), (9, "second", 1, "faded")]
+        links = conn.execute(
+            "SELECT intention_id, item_id, collection_id, landmark FROM intention_links "
+            "ORDER BY intention_id"
+        )
+        assert [tuple(r) for r in links] == [(7, item, None, 1), (9, None, collection, 0)]
+        history = conn.execute(
+            "SELECT intention_id, state_old FROM intention_history ORDER BY intention_id"
+        )
+        assert [tuple(r) for r in history] == [(7, "realised"), (9, "active")]
+        gone = conn.execute(
+            "SELECT name FROM sqlite_master WHERE name LIKE '%objective%'"
+        ).fetchall()
+        assert gone == []
+
+        # The rules hold on the new tables: never deleted, history only grows
+        with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
+            conn.execute("DELETE FROM intentions WHERE id = 7")
+        with pytest.raises(sqlite3.IntegrityError, match="only grows"):
+            conn.execute("UPDATE intention_history SET state_old = 'faded'")
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            conn.execute("UPDATE intentions SET state = 'reached' WHERE id = 9")
+        assert core.get(conn, 7).state == "realised"
