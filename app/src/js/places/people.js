@@ -92,7 +92,9 @@ export function startPeople(show) {
 }
 
 // Whether the People page at this address failed to load, so reconnect should draw it
-// again; one that loaded is left as it is, with anything typed on it
+// again; one that loaded is left as it is, with anything typed on it. Design choice
+// (r3.1 on #457, 2 Dec 2026): a person page whose items failed is drawn again whole,
+// so a byline edit in progress on it is lost
 export function peopleFailed(path) {
   return path === '/people' ? shown === null : path === failedPerson;
 }
