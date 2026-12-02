@@ -70,6 +70,10 @@ def run(base: str, ids: dict) -> list[str]:
             "a result can be picked", "A checked note" in page.inner_text("#intention-add-selected")
         )
 
+        page.wait_for_timeout(500)
+        room = page.evaluate("!!document.querySelector('.picker-room')")
+        checks.check("the room below goes once the box loses focus", not room)
+
         select = page.locator("#intention-add-collection").bounding_box()
         sheet = page.locator("#item-view").bounding_box()
         checks.check(

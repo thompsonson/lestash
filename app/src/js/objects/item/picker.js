@@ -101,7 +101,7 @@ function show(prefix, html) {
   results.innerHTML = html;
   results.style.display = html ? 'block' : 'none';
   results.classList.add('picker-results');
-  results.parentElement.classList.toggle('picker-room', !!html);
+  room(prefix);
   lift(prefix);
 }
 
@@ -109,10 +109,20 @@ function show(prefix, html) {
 // On a phone the keyboard covers the lower half of the screen, and the results
 // sit under the search box (#466). While the box has focus, it is scrolled to the
 // top of whatever scrolls, sheet or dialog; on a touch screen the CSS gives the
-// results a height that fits above the keyboard (.picker-results) and room below
-// them to scroll into (.picker-room).
+// results a height that fits above the keyboard (.picker-results), and, only while
+// the box has focus, room below them to scroll into (.picker-room).
 
 const touch = () => window.matchMedia('(pointer: coarse)').matches;
+
+// Room below the results while the box has focus and they show; it goes once the
+// box loses focus, a moment later, so a tap on a result lands before the page moves
+function room(prefix) {
+  const search = el(prefix, 'search');
+  const results = el(prefix, 'results');
+  if (!search || !results) return;
+  const on = document.activeElement === search && results.style.display !== 'none';
+  results.parentElement.classList.toggle('picker-room', on);
+}
 
 function lift(prefix) {
   const search = el(prefix, 'search');
@@ -126,9 +136,11 @@ function liftOnFocus(prefix) {
   search.dataset.lifts = '1';
   search.classList.add('picker-search');
   search.addEventListener('focus', () => {
+    room(prefix);
     lift(prefix);
     setTimeout(() => lift(prefix), 350);  // again once the keyboard is up
   });
+  search.addEventListener('blur', () => setTimeout(() => room(prefix), 300));
 }
 
 // ── Before you type ────────────────────────────────────────────────────────────
