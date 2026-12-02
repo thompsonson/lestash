@@ -74,8 +74,11 @@ function collectionCard(link) {
 // The latest draw: an earlier one that finishes after it is dropped
 let drawing = 0;
 
-// `redraw`: after a change, the page stays as it is until the new one is ready, so
-// your place on it is kept
+// `redraw`: after a change, the old page stays until the new one is ready, so the
+// scroll position is kept. Design choice (D1, 2 Dec 2026): a redraw rebuilds the page
+// from the server, so a half-done edit elsewhere on it (an open Revise, the item
+// search) is dropped. The page holds no screen state beyond History's open state;
+// keeping edits would need more, as the collection page also does without.
 export async function drawIntention(id, container, { toast, redraw = false }) {
   const here = `/intentions/${id}`;
   // A redraw after a change may come once you've gone elsewhere: leave that page be
