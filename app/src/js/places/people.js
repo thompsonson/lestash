@@ -13,6 +13,7 @@ const PAGE = 50;
 let shown = null;
 // The person page whose load failed, for reconnect to draw again
 let failedPerson = null;
+let personDraws = 0;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -82,8 +83,10 @@ export function startPeople(show) {
   route(/^\/people\/(me|\d+)$/, async ([, id], url) => {
     show('item-view', 'people');
     const container = document.getElementById('item-view-content');
+    const mine = ++personDraws;
     const drawn = await drawPerson(id, container, url);
-    failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
+    // Only the latest draw says whether the page failed; an older one finishing late is ignored
+    if (mine === personDraws) failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
     return drawn;
   });
 }
