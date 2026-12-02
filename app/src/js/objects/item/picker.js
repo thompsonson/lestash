@@ -54,6 +54,7 @@ const el = (prefix, part) => document.getElementById(`${prefix}-${part}`);
 // Clear the picker. The context says what is being attached: the shared link and
 // text, and the item open (never offered).
 export function attachPickerReset(prefix, context = {}) {
+  liftOnFocus(prefix);
   const st = stateOf(prefix);
   if (st.timer) clearTimeout(st.timer);
   Object.assign(st, { timer: null, selectedId: null, kind: '', seq: (st.seq || 0) + 1, context });
@@ -95,6 +96,35 @@ function show(prefix, html) {
   if (!results) return;
   results.innerHTML = html;
   results.style.display = html ? 'block' : 'none';
+  results.classList.add('picker-results');
+  lift(prefix);
+}
+
+// ── Above the keyboard ─────────────────────────────────────────────────────────
+// On a phone the keyboard covers the lower half of the screen, and the results
+// sit under the search box (#466). The page shrinks above the keyboard rather than
+// lying under it (adjustResize in the Android manifest, interactive-widget in the
+// viewport tag, as Android's WebView guidance says), so the sheet or dialog ends
+// at the keyboard. While the box has focus it is scrolled to the top of what
+// scrolls, and on a touch screen the results get a height that fits (.picker-results).
+
+const touch = () => window.matchMedia('(pointer: coarse)').matches;
+
+function lift(prefix) {
+  const search = el(prefix, 'search');
+  if (!search || document.activeElement !== search || !touch()) return;
+  search.scrollIntoView({ block: 'start' });
+}
+
+function liftOnFocus(prefix) {
+  const search = el(prefix, 'search');
+  if (!search || search.dataset.lifts) return;
+  search.dataset.lifts = '1';
+  search.classList.add('picker-search');
+  search.addEventListener('focus', () => {
+    lift(prefix);
+    setTimeout(() => lift(prefix), 350);  // again once the keyboard is up
+  });
 }
 
 // ── Before you type ────────────────────────────────────────────────────────────
