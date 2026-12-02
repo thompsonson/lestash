@@ -36,18 +36,23 @@ function activityLine(a, noun) {
 // Web and mail addresses only: an address from imported data must not run script
 const safeUrl = url => url && /^(https?:|mailto:)/i.test(url) ? url : null;
 
+// The latest draw: an earlier one that finishes after it is dropped (#458)
+let drawing = 0;
+
 export async function drawPerson(id, container, url) {
+  const mine = ++drawing;
   container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
   let p;
   try {
     p = await api(`/api/people/${id}`);
   } catch (e) {
+    if (mine !== drawing) return {};
     if (location.pathname === `/people/${id}`) {
       container.innerHTML = `<div class="empty-state" style="padding:2rem">Person not found: ${escHtml(e.message)}</div>`;
     }
     return { failed: true };
   }
-  if (location.pathname !== `/people/${id}`) return {};
+  if (mine !== drawing || location.pathname !== `/people/${id}`) return {};
   const kind = url.searchParams.get('kind') || '';
   const kindName = p.is_self ? 'You' : (PERSON_KIND[p.kind] || p.kind);
   // Unnamed, they read as words; their account below still shows the URN or DID
@@ -123,7 +128,7 @@ export async function drawPerson(id, container, url) {
     if (kind) q.set('kind', kind);
     try {
       const data = await api(`/api/items?${q}`);
-      if (location.pathname !== `/people/${id}`) return true;
+      if (mine !== drawing || location.pathname !== `/people/${id}`) return true;
       data.items.forEach(item => list.appendChild(renderCard(item)));
       offset += data.items.length;
       more.style.display = offset < data.total ? '' : 'none';
