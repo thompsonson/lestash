@@ -13,6 +13,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Receives what other apps share to LeStash (#462).
@@ -37,8 +38,11 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
         private const val KEEP_MS = 24L * 60 * 60 * 1000
     }
 
-    /** The share waiting for the page. */
-    private var pending: JSObject? = null
+    /**
+     * The share waiting for the page. Shares arrive on the main thread and are taken on
+     * a command thread, so the hand-over is one atomic swap: none is lost or taken twice.
+     */
+    private val pending = AtomicReference<JSObject?>(null)
 
     private val dir: File
         get() = File(activity.cacheDir, "shares").apply { mkdirs() }
@@ -56,14 +60,13 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
     fun takeShare(invoke: Invoke) {
         val out = JSObject()
         out.put("dir", dir.absolutePath)
-        pending?.let { out.put("share", it) }
-        pending = null
+        pending.getAndSet(null)?.let { out.put("share", it) }
         invoke.resolve(out)
     }
 
     private fun receive(intent: Intent?) {
         val share = intent?.let { read(it) } ?: return
-        pending = share
+        pending.set(share)
         // Handled: the same intent must not import twice if the page reloads.
         activity.intent = Intent(Intent.ACTION_MAIN)
     }
