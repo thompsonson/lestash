@@ -55,7 +55,7 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
         // Rotation and theme changes don't recreate the activity (configChanges in
         // the manifest), so they never hand it back.
         val intent = activity.intent
-        if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+        if (intent != null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             receive(intent)
         }
     }
