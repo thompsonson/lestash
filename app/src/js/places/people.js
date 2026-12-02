@@ -4,6 +4,7 @@
 import { api } from '../api.js';
 import { route, navigate } from '../router.js';
 import { escHtml } from '../util.js';
+import { showToast } from '../toast.js';
 import { renderPersonCard } from '../objects/person/card.js';
 import { drawPerson } from '../objects/person/page.js';
 
@@ -66,9 +67,14 @@ async function drawList(url, draw) {
       if (!data.total) list.innerHTML = '<div class="empty-state">No one here yet.</div>';
     } catch (e) {
       if (shown !== key) return;
+      if (offset > 0) {
+        // A later page: the list stays, and Load more tries it again
+        showToast(`Could not load more: ${e.message}`, 'error');
+        return;
+      }
       shown = null;
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
-      if (offset === 0) draw.failed();
+      draw.failed();
     }
   };
   more.onclick = load;

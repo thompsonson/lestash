@@ -30,6 +30,13 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def people_list(url: str) -> bool:
+    """The People list's requests only: the glob "people?*" also matches /people/me."""
+    return "/api/people?" in url
+
+
 STATIC = ROOT / "app" / "src"
 ME = {
     "id": 1,
@@ -132,7 +139,7 @@ def reconnect(page: Page) -> None:
 
 
 def failed_then_reconnect(
-    c: Checks, page: Page, base: str, path: str, api: str, expect: str, restore=None
+    c: Checks, page: Page, base: str, path: str, api, expect: str, restore=None
 ) -> None:
     """The page's load fails; after reconnect it is drawn. `restore` puts back a stub
     that unroute removed with the failure."""
@@ -183,7 +190,7 @@ def run(base: str, ids: dict) -> list[str]:
             f"**/api/collections/{coll}",
             "A checked collection",
         )
-        failed_then_reconnect(c, page, base, "/people", "**/api/people?*", "in all")
+        failed_then_reconnect(c, page, base, "/people", people_list, "in all")
         stub_me(page)
         failed_then_reconnect(
             c, page, base, "/people/me", "**/api/people/me", "Check Person", restore=stub_me
@@ -289,15 +296,25 @@ def run(base: str, ids: dict) -> list[str]:
                 r.fulfill(status=200, content_type="application/json", body=body)
 
         page.route(f"**/api/collections/{coll}", coll_answer)
+
+        def wait_for_reloads(n: int) -> None:
+            for _ in range(100):
+                if reloads["n"] >= n:
+                    return
+                page.wait_for_timeout(50)
+
         page.click("#collection-kobo-switch")
-        settle(page, 600)
+        wait_for_reloads(1)
         page.click("#collection-kobo-switch")
+        wait_for_reloads(2)
         settle(page, 600)
         if held:
             r, body = held[0]
             r.fulfill(status=200, content_type="application/json", body=body)
         settle(page)
         page.unroute(f"**/api/collections/{coll}")
+        if reloads["n"] != 2:
+            print(f"    collection page: {reloads['n']} reloads, not 2")
         c.check(
             "collection page: an older reload finishing last does not land",
             "NEWER" in page.inner_text("#item-view-content .item-view-title"),
@@ -331,6 +348,38 @@ def run(base: str, ids: dict) -> list[str]:
         page.click(".intention-states button[data-state='active']")
         settle(page)
         page.set_viewport_size({"width": 400, "height": 900})
+
+        # Load more fails on the People list: the list stays, and Load more tries again
+        people = [
+            {
+                "id": n,
+                "is_self": False,
+                "kind": "person",
+                "name": f"Person {n}",
+                "platforms": [],
+                "items": 1,
+            }
+            for n in range(1, 51)
+        ]
+        pages = {"n": 0}
+
+        def people_answer(r):
+            pages["n"] += 1
+            if pages["n"] == 2:
+                return r.abort()
+            body = {"people": people, "total": 60, "limit": 50, "offset": 0}
+            r.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+        page.route(people_list, people_answer)
+        page.goto(base + "/people?switch=ai")
+        settle(page)
+        page.click(".people-more")
+        settle(page)
+        c.check(
+            "/people: a failed Load more keeps the list and the button",
+            page.locator(".people-list > *").count() == 50 and page.is_visible(".people-more"),
+        )
+        page.unroute(people_list)
 
         # Every other page loads and takes a reconnect without a page error
         for path in (
