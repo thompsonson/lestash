@@ -1104,5 +1104,4 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .picker-search { scroll-margin-top: 2.5rem; }
 @media (pointer: coarse) {
   .picker-results { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; }
-  .picker-room { padding-bottom: 60dvh; }
 }

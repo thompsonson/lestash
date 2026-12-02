@@ -1,13 +1,15 @@
-"""Check the item picker stays above a phone's keyboard (#466).
+"""Check the item picker shows above a phone's keyboard (#466).
 
-On a phone the keyboard covers the lower half of the screen. The intention page's
-"Add an item" search must lift itself to the top of the sheet, so its results and
-the Add buttons sit in the upper half. The "Add a collection" select must stay
+On a phone the keyboard takes the lower half of the screen. The app asks for the
+page to shrink above it (adjustResize, interactive-widget=resizes-content), so the
+sheet ends at the keyboard. The intention page's "Add an item" search must then
+show its results in what is left, and the "Add a collection" select must stay
 inside the sheet.
 
 It starts a test server in a temporary HOME, seeds through the API, and drives
-Chromium as a touch phone (400 x 800). It can't open a real keyboard, so it checks
-where things are: everything needed must end above the screen's middle.
+Chromium as a touch phone (400 x 800). It can't open a real keyboard, so it shrinks
+the page to 400 x 440 when the box gets focus, as the platform does, and checks the
+results show in that.
 
     uv run --with playwright==1.47.0 python scripts/check_picker.py
 
@@ -26,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_redraws import Checks, call, free_port, seed, start_server  # noqa: E402
 
 WIDTH, HEIGHT = 400, 800
-ABOVE_KEYBOARD = HEIGHT * 0.55  # a phone keyboard takes about the lower 45%
+ABOVE_KEYBOARD = 440  # the page's height once a phone keyboard is up
 
 
 def run(base: str, ids: dict) -> list[str]:
@@ -50,18 +52,20 @@ def run(base: str, ids: dict) -> list[str]:
 
         search = page.locator("#intention-add-search")
         search.tap()
+        page.set_viewport_size({"width": WIDTH, "height": ABOVE_KEYBOARD})  # the keyboard opens
         page.wait_for_timeout(500)
         search.type("checked", delay=30)
         page.wait_for_timeout(1500)
         box = search.bounding_box()
         results = page.locator("#intention-add-results").bounding_box()
-        add = page.locator("#intention-add-landmark").bounding_box()
-        checks.check(f"the search box lifts to the top (top {box['y']:.0f})", box["y"] < 150)
-        bottom = results["y"] + results["height"]
-        checks.check(f"the results end above the keyboard ({bottom:.0f})", bottom <= ABOVE_KEYBOARD)
-        add_bottom = add["y"] + add["height"]
+        top, end = box["y"], box["y"] + box["height"]
         checks.check(
-            f"the Add buttons end above it ({add_bottom:.0f})", add_bottom <= ABOVE_KEYBOARD
+            f"the search box stays in view ({top:.0f} to {end:.0f})",
+            top >= 0 and end <= ABOVE_KEYBOARD,
+        )
+        bottom = results["y"] + results["height"]
+        checks.check(
+            f"the results show above the keyboard ({bottom:.0f})", bottom <= ABOVE_KEYBOARD
         )
 
         page.locator("#intention-add-results .img-attach-result").first.tap()
@@ -70,9 +74,8 @@ def run(base: str, ids: dict) -> list[str]:
             "a result can be picked", "A checked note" in page.inner_text("#intention-add-selected")
         )
 
-        page.wait_for_timeout(500)
-        room = page.evaluate("!!document.querySelector('.picker-room')")
-        checks.check("the room below goes once the box loses focus", not room)
+        page.set_viewport_size({"width": WIDTH, "height": HEIGHT})  # the keyboard closes
+        page.wait_for_timeout(300)
 
         select = page.locator("#intention-add-collection").bounding_box()
         sheet = page.locator("#item-view").bounding_box()

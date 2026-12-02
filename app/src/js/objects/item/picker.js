@@ -61,11 +61,7 @@ export function attachPickerReset(prefix, context = {}) {
   const search = el(prefix, 'search');
   if (search) search.value = '';
   const results = el(prefix, 'results');
-  if (results) {
-    results.style.display = 'none';
-    results.innerHTML = '';
-    results.parentElement.classList.remove('picker-room');
-  }
+  if (results) { results.style.display = 'none'; results.innerHTML = ''; }
   const selected = el(prefix, 'selected');
   if (selected) selected.style.display = 'none';
 }
@@ -101,28 +97,18 @@ function show(prefix, html) {
   results.innerHTML = html;
   results.style.display = html ? 'block' : 'none';
   results.classList.add('picker-results');
-  room(prefix);
   lift(prefix);
 }
 
 // ── Above the keyboard ─────────────────────────────────────────────────────────
 // On a phone the keyboard covers the lower half of the screen, and the results
-// sit under the search box (#466). While the box has focus, it is scrolled to the
-// top of whatever scrolls, sheet or dialog; on a touch screen the CSS gives the
-// results a height that fits above the keyboard (.picker-results), and, only while
-// the box has focus, room below them to scroll into (.picker-room).
+// sit under the search box (#466). The page shrinks above the keyboard rather than
+// lying under it (adjustResize in the Android manifest, interactive-widget in the
+// viewport tag, as Android's WebView guidance says), so the sheet or dialog ends
+// at the keyboard. While the box has focus it is scrolled to the top of what
+// scrolls, and on a touch screen the results get a height that fits (.picker-results).
 
 const touch = () => window.matchMedia('(pointer: coarse)').matches;
-
-// Room below the results while the box has focus and they show; it goes once the
-// box loses focus, a moment later, so a tap on a result lands before the page moves
-function room(prefix) {
-  const search = el(prefix, 'search');
-  const results = el(prefix, 'results');
-  if (!search || !results) return;
-  const on = document.activeElement === search && results.style.display !== 'none';
-  results.parentElement.classList.toggle('picker-room', on);
-}
 
 function lift(prefix) {
   const search = el(prefix, 'search');
@@ -136,11 +122,9 @@ function liftOnFocus(prefix) {
   search.dataset.lifts = '1';
   search.classList.add('picker-search');
   search.addEventListener('focus', () => {
-    room(prefix);
     lift(prefix);
     setTimeout(() => lift(prefix), 350);  // again once the keyboard is up
   });
-  search.addEventListener('blur', () => setTimeout(() => room(prefix), 300));
 }
 
 // ── Before you type ────────────────────────────────────────────────────────────
