@@ -11,6 +11,8 @@ const SWITCHES = [['people', 'People'], ['channels', 'Channels'], ['ai', 'AI']];
 const PAGE = 50;
 
 let shown = null;
+// The person page whose load failed, for reconnect to draw again
+let failedPerson = null;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -43,10 +45,11 @@ async function drawList(url) {
     a.classList.toggle('on', on);
     a.setAttribute('aria-current', on ? 'page' : 'false');
   });
-  tab.querySelector('.people-search').q.value = q;
   const key = url.search;
+  // The same list is left as it is, a name typed but not yet searched included
   if (key === shown) return;
   shown = key;
+  tab.querySelector('.people-search').q.value = q;
   const list = tab.querySelector('.people-list');
   const more = tab.querySelector('.people-more');
   const count = tab.querySelector('.people-count');
@@ -79,8 +82,14 @@ export function startPeople(show) {
   route(/^\/people\/(me|\d+)$/, async ([, id], url) => {
     show('item-view', 'people');
     const container = document.getElementById('item-view-content');
-    return drawPerson(id, container, url);
+    const drawn = await drawPerson(id, container, url);
+    failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
+    return drawn;
   });
 }
 
-export function redrawPeople() { shown = null; }
+// Whether the People page at this address failed to load, so reconnect should draw it
+// again; one that loaded is left as it is, with anything typed on it
+export function peopleFailed(path) {
+  return path === '/people' ? shown === null : path === failedPerson;
+}

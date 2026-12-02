@@ -20,7 +20,7 @@ import { renderCollectionCard } from './objects/collection/card.js';
 import { renderCollectionPage } from './objects/collection/page.js';
 import { loadThemes } from './objects/theme/list.js';
 import { startTimeline, redrawTimeline } from './places/timeline.js';
-import { startPeople, redrawPeople } from './places/people.js';
+import { startPeople, peopleFailed } from './places/people.js';
 import { startLibrary, redrawLibrary } from './places/library.js';
 import { startHelp } from './places/help.js';
 import { loadImportReminders } from './places/imports.js';
@@ -3510,9 +3510,7 @@ async function reconnect() {
   if (failedPath === path) { render(); return; }
   if (path === '/' || path.startsWith('/day/') || path === '/library') { refreshTimeline(); return; }
   if (path === '/people' || path.startsWith('/people/')) {
-    // Nothing to lose on these pages: draw them again, a failed load included
-    redrawPeople();
-    render();
+    if (peopleFailed(path)) render();
     return;
   }
   if (path === '/search') {
