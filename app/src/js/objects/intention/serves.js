@@ -4,6 +4,7 @@
 
 import { api } from '../../api.js';
 import { escHtml } from '../../util.js';
+import { STATE_WORDS } from './card.js';
 
 const json = body => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -36,17 +37,24 @@ export async function loadServes(kind, id, toast) {
   const reload = () => loadServes(kind, id, toast);
   const linkOf = o => o.links.find(l => l[param] === Number(id));
 
+  // One card per intention, as the rows on its own page: its state and Landmark badge
+  // inside, ★/☆ and ✕ beside it (#451, D2)
+  list.className = serving.length ? 'item-list' : '';
   list.innerHTML = serving.length ? serving.map(o => {
-    const landmark = kind === 'item' && linkOf(o) && linkOf(o).landmark;
+    const landmark = kind === 'item' && !!(linkOf(o) && linkOf(o).landmark);
+    const lmTitle = landmark ? 'Landmark: tap to make it a plain link' : 'Make it a landmark';
     const star = kind === 'item'
-      ? `<button type="button" class="link-btn" data-landmark="${o.id}" aria-pressed="${!!landmark}">${landmark ? 'Not a landmark' : 'Make it a landmark'}</button>`
+      ? `<button type="button" data-landmark="${o.id}" aria-pressed="${landmark}" title="${lmTitle}" aria-label="${lmTitle}">${landmark ? '★' : '☆'}</button>`
       : '';
-    return `<div class="serves-row">
-      <a href="/intentions/${o.id}">${escHtml(o.statement)}</a>
-      ${landmark ? '<span class="intention-tag landmark-badge">★ Landmark</span>' : ''}
-      ${o.state !== 'active' ? `<span class="muted">· ${escHtml(o.state)}</span>` : ''}
-      ${star}
-      <button type="button" class="link-btn" data-remove="${o.id}">Remove</button>
+    const rmTitle = 'Remove: it no longer serves this intention';
+    return `<div class="collection-item intention-link serves-row">
+      <a class="item-card" href="/intentions/${o.id}">
+        <div class="item-card-header"><span class="kind-icon" aria-hidden="true">◎</span> <span class="item-title">${escHtml(o.statement)}</span></div>
+        <div class="item-footer"><span>Intention</span>
+          ${o.state !== 'active' ? `<span class="intention-tag intention-state-${o.state}">${STATE_WORDS[o.state]}</span>` : ''}
+          ${landmark ? '<span class="intention-tag landmark-badge">★ Landmark</span>' : ''}</div>
+      </a>
+      <div class="collection-moves">${star}<button type="button" data-remove="${o.id}" title="${rmTitle}" aria-label="${rmTitle}">✕</button></div>
     </div>`;
   }).join('') : '<span class="muted" style="font-size:0.8rem">No intention yet.</span>';
 

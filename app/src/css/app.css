@@ -1093,7 +1093,8 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .intention-record { font-size: 0.8rem; margin: 0.25rem 0 0 1rem; }
 .intention-history-section > summary { cursor: pointer; }
 .link-btn { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; text-decoration: underline; }
-.serves-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.2rem 0; }
-.serves-row a { min-width: 0; overflow-wrap: anywhere; }
+.serves-row .item-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+/* On a wide screen the two buttons sit side by side, so the card stays one line tall */
+@media (min-width: 720px) { .serves-row .collection-moves { flex-direction: row; align-items: center; } }
 .landmark-badge { color: var(--c-yellow); border-color: var(--c-yellow); }
 .intention-new input { flex: 1; min-width: 0; }
