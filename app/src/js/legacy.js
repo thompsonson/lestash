@@ -2456,7 +2456,7 @@ async function saveLink() {
 }
 
 /* ── HTML Import Dialog ─��� */
-let _pendingHtmlFile = null; // File object for web upload, or {base64, fileName} for Android
+let _pendingHtmlFile = null; // the HTML File to import, from an upload or a share
 
 function _detectHtmlType(html) {
   if (html.includes('user-query') && html.includes('model-response')) return 'gemini';
@@ -2469,8 +2469,8 @@ function _htmlTypeLabel(type) {
   return { gemini: 'Gemini conversation', chatgpt: 'ChatGPT conversation', article: 'Article', unknown: 'Unknown' }[type] || type;
 }
 
-function openHtmlImportDialog(fileOrData, htmlText) {
-  _pendingHtmlFile = fileOrData;
+function openHtmlImportDialog(file, htmlText) {
+  _pendingHtmlFile = file;
   const detected = _detectHtmlType(htmlText);
   const preview = document.getElementById('html-import-preview');
   const snippet = htmlText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -2499,15 +2499,7 @@ async function saveHtmlImport() {
   btn.textContent = 'Importing...';
   try {
     const formData = new FormData();
-    if (_pendingHtmlFile instanceof File) {
-      formData.append('file', _pendingHtmlFile);
-    } else if (_pendingHtmlFile && _pendingHtmlFile.base64) {
-      const byteStr = atob(_pendingHtmlFile.base64);
-      const bytes = new Uint8Array(byteStr.length);
-      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
-      const file = new File([bytes], _pendingHtmlFile.fileName || 'shared_page.html', { type: 'text/html' });
-      formData.append('file', file);
-    }
+    if (_pendingHtmlFile) formData.append('file', _pendingHtmlFile);
     formData.append('page_type', document.getElementById('html-import-type').value);
     const sourceUrl = document.getElementById('html-import-url').value.trim();
     if (sourceUrl) formData.append('source_url', sourceUrl);
@@ -2757,89 +2749,45 @@ async function saveMultiImageCapture() {
 }
 
 /* ── Share Intent Handling (Android) ── */
+// The share-receive plugin keeps what another app shared; the page takes it once
+// and reads each file by id, never by path (#462).
+async function readSharedFile(f) {
+  const bytes = await tauriInvoke('plugin:share-receive|read_share', { id: f.id });
+  return new File([bytes], f.name, { type: f.mimeType });
+}
+
 async function handlePendingShare() {
   if (!IS_TAURI || !tauriInvoke) return;
   try {
-    const result = await tauriInvoke('check_pending_share');
-    addDebugLog('SHARE', 'check_pending_share', result.share ? 'FOUND' : 'NONE', null,
-      `checked: ${result.checkedPaths.join(', ')}` + (result.foundAt ? ` | found at: ${result.foundAt}` : ''));
-
-    const share = result.share;
+    const share = await tauriInvoke('plugin:share-receive|get_share');
+    addDebugLog('SHARE', 'get_share', share ? 'FOUND' : 'NONE', null,
+      share ? `${share.mimeType}, ${share.files.length} file(s)` : '');
     if (!share) return;
 
-    if (share.mimeType && share.mimeType.startsWith('audio/') && share.filePath) {
-      // Read the shared file via Rust, then upload via fetch (which uses
-      // Android's native network stack and works through Tailscale VPN)
-      const fileName = share.fileName || 'shared_audio.m4a';
-      addDebugLog('SHARE', 'read_shared_file', 'START', null, `file: ${share.filePath}`);
-      const fileData = await tauriInvoke('read_shared_file', {
-        filePath: share.filePath,
-        fileName: fileName,
-      });
-      const byteStr = atob(fileData.base64);
-      const bytes = new Uint8Array(byteStr.length);
-      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
-      const file = new File([bytes], fileData.fileName, { type: fileData.mimeType });
-      addDebugLog('SHARE', 'read_shared_file', 'OK', null, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
+    const type = share.mimeType || '';
+    const files = share.files || [];
+    if (type.startsWith('audio/') && files.length) {
+      const file = await readSharedFile(files[0]);
+      addDebugLog('SHARE', 'read_share', 'OK', null, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
       openShareFile(file, { audio: true, saveNew: transcribeSharedAudio, saved: refreshAfterShare });
-    } else if (share.mimeType && share.mimeType.startsWith('image/') && share.filePaths && share.filePaths.length) {
-      addDebugLog('SHARE', 'read_shared_files', 'START', null, `count: ${share.filePaths.length}`);
-      const settled = await Promise.allSettled(share.filePaths.map(async (filePath, i) => {
-        const fileName = (share.fileNames && share.fileNames[i]) || `shared_image_${i}.jpg`;
-        const fileData = await tauriInvoke('read_shared_file', { filePath, fileName });
-        const byteStr = atob(fileData.base64);
-        const bytes = new Uint8Array(byteStr.length);
-        for (let j = 0; j < byteStr.length; j++) bytes[j] = byteStr.charCodeAt(j);
-        return new File([bytes], fileData.fileName, { type: fileData.mimeType });
-      }));
-      const files = [];
+    } else if (type.startsWith('image/') && files.length > 1) {
+      const settled = await Promise.allSettled(files.map(readSharedFile));
+      const read = [];
       settled.forEach((r, i) => {
-        if (r.status === 'fulfilled') files.push(r.value);
-        else addDebugLog('SHARE', 'read_shared_file', 'ERR', null, `idx ${i}: ${r.reason}`);
+        if (r.status === 'fulfilled') read.push(r.value);
+        else addDebugLog('SHARE', 'read_share', 'ERR', null, `idx ${i}: ${r.reason}`);
       });
-      if (!files.length) { showToast('Failed to read shared images', 'error'); return; }
-      addDebugLog('SHARE', 'read_shared_files', 'OK', null, `loaded ${files.length}/${share.filePaths.length}`);
-      openMultiImageCaptureDialog(files);
-    } else if (share.mimeType && share.mimeType.startsWith('image/') && share.filePath) {
-      // Single image shared — read and open image capture dialog
-      const fileName = share.fileName || 'shared_image.jpg';
-      addDebugLog('SHARE', 'read_shared_file', 'START', null, `image: ${share.filePath}`);
-      const fileData = await tauriInvoke('read_shared_file', {
-        filePath: share.filePath,
-        fileName: fileName,
-      });
-      const byteStr = atob(fileData.base64);
-      const bytes = new Uint8Array(byteStr.length);
-      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
-      const file = new File([bytes], fileData.fileName, { type: fileData.mimeType });
-      addDebugLog('SHARE', 'read_shared_file', 'OK', null, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
-      openImageCaptureDialog(file);
-    } else if (share.mimeType === 'text/html' && share.filePath) {
-      // HTML file shared — read and open import dialog
-      const fileName = share.fileName || 'shared_page.html';
-      addDebugLog('SHARE', 'read_shared_file', 'START', null, `html: ${share.filePath}`);
-      const fileData = await tauriInvoke('read_shared_file', {
-        filePath: share.filePath,
-        fileName: fileName,
-      });
-      addDebugLog('SHARE', 'read_shared_file', 'OK', null, `${fileName} (${(fileData.base64.length * 0.75 / 1024).toFixed(0)} KB)`);
-      const htmlText = atob(fileData.base64);
-      openHtmlImportDialog(fileData, htmlText);
-    } else if (share.filePath && (share.mimeType === 'application/pdf'
-        || share.mimeType === 'text/markdown' || share.mimeType === 'text/plain')) {
+      if (!read.length) { showToast('Failed to read shared images', 'error'); return; }
+      addDebugLog('SHARE', 'read_share', 'OK', null, `loaded ${read.length}/${files.length}`);
+      openMultiImageCaptureDialog(read);
+    } else if (type.startsWith('image/') && files.length) {
+      openImageCaptureDialog(await readSharedFile(files[0]));
+    } else if (type === 'text/html' && files.length) {
+      const file = await readSharedFile(files[0]);
+      openHtmlImportDialog(file, await file.text());
+    } else if (files.length && ['application/pdf', 'text/markdown', 'text/plain'].includes(type)) {
       // A PDF, text or Markdown file is imported like an uploaded file (#389)
-      const fallbackName = { 'application/pdf': 'shared.pdf', 'text/markdown': 'shared.md' };
-      const fileName = share.fileName || fallbackName[share.mimeType] || 'shared.txt';
-      addDebugLog('SHARE', 'read_shared_file', 'START', null, `${share.mimeType}: ${share.filePath}`);
-      const fileData = await tauriInvoke('read_shared_file', {
-        filePath: share.filePath,
-        fileName: fileName,
-      });
-      const byteStr = atob(fileData.base64);
-      const bytes = new Uint8Array(byteStr.length);
-      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
-      const file = new File([bytes], fileData.fileName, { type: share.mimeType });
-      addDebugLog('SHARE', 'read_shared_file', 'OK', null, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
+      const file = await readSharedFile(files[0]);
       openShareFile(file, {
         saveNew: f => { navigate('/settings/sources'); uploadImport(f); },
         saved: refreshAfterShare,

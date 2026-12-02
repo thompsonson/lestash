@@ -1,4 +1,3 @@
-mod share;
 mod stt;
 
 use std::sync::Arc;
@@ -75,6 +74,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_google_auth::init())
+        .plugin(tauri_plugin_share_receive::init())
         .manage(AppState {
             stt: Arc::new(stt::SttEngine::new()),
         })
@@ -85,8 +85,6 @@ pub fn run() {
             download_model,
             get_app_version,
             open_external,
-            share::check_pending_share,
-            share::read_shared_file,
         ])
         .run(tauri::generate_context!())
         .expect("error running lestash");
