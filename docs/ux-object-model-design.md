@@ -19,6 +19,27 @@ This document designs the screens from the ontology, not from the sources.
 - Supporting sources: faceted navigation (Marti Hearst, *Search User Interfaces*); entity pages and backlinks (Wikipedia, IMDb, Obsidian); Nielsen's heuristics for the findings.
 - Counts below are from the live database on 11 Nov 2026, read-only.
 
+## How a screen is built (adopted 2 Dec 2026)
+
+Any new or changed screen goes through six steps; steps 2 and 5 are where you see it.
+
+| Step | What happens | Your part |
+|---|---|---|
+| 1. ORCA | Objects, relationships, calls to action and attributes, written in this document. | Read it. |
+| 2. Mock-ups | Each new or changed screen, at phone (400 px) and desktop (1200 px) width, on a private review page. | Comment or approve, before any code. |
+| 3. Build | The pull request, built to the approved mock-ups. | None. |
+| 4. Review rounds | `review-round run`, as for any change. | Decide repeated findings. |
+| 5. Review page | Screenshots of the build from a test server, beside the mock-ups, with every open decision. | Decide; then the merge ask. |
+| 6. Walkthrough | Your think-aloud walkthrough, which closes the ORCA round. | Walk it. |
+
+- **Mock-ups:** draw them with the app's own styles where they exist, so they show what will ship.
+- **Test server:** run the branch with `HOME` pointed at a test folder, never against the live database.
+- **Screenshots:** take them with Playwright, at the same two widths.
+- **Review pages stay private:** they may show your own data, so they never go into this repository.
+- **Redraws:** something you didn't do, such as a reconnect, must not redraw a page or lose an edit in progress. After your own change, a page may redraw from the server, even if that drops a half-done edit elsewhere on it.
+- **A change of plan:** when review rounds change a screen, the review page shows the new screenshots before the merge ask.
+- **Why:** #451 went from the ORCA round straight to code, so its review page was the first time the screens were seen.
+
 ## O — Objects
 
 | Object | What it is to you | Ontology | Count |

@@ -11,6 +11,9 @@ const SWITCHES = [['people', 'People'], ['channels', 'Channels'], ['ai', 'AI']];
 const PAGE = 50;
 
 let shown = null;
+// The person page whose load failed, for reconnect to draw again
+let failedPerson = null;
+let personDraws = 0;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -79,8 +82,18 @@ export function startPeople(show) {
   route(/^\/people\/(me|\d+)$/, async ([, id], url) => {
     show('item-view', 'people');
     const container = document.getElementById('item-view-content');
-    return drawPerson(id, container, url);
+    const mine = ++personDraws;
+    const drawn = await drawPerson(id, container, url);
+    // Only the latest draw says whether the page failed; an older one finishing late is ignored
+    if (mine === personDraws) failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
+    return drawn;
   });
 }
 
-export function redrawPeople() { shown = null; }
+// Whether the People page at this address failed to load, so reconnect should draw it
+// again; one that loaded is left as it is, with anything typed on it. Design choice
+// (r3.1 on #457, 2 Dec 2026): a person page whose items failed is drawn again whole,
+// so a byline edit in progress on it is lost
+export function peopleFailed(path) {
+  return path === '/people' ? shown === null : path === failedPerson;
+}

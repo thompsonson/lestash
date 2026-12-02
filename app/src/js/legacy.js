@@ -22,7 +22,7 @@ import { loadThemes } from './objects/theme/list.js';
 import { servesSectionHtml, loadServes } from './objects/intention/serves.js';
 import { startIntentions } from './places/intentions.js';
 import { startTimeline, redrawTimeline } from './places/timeline.js';
-import { startPeople, redrawPeople } from './places/people.js';
+import { startPeople, peopleFailed } from './places/people.js';
 import { startLibrary, redrawLibrary } from './places/library.js';
 import { startHelp } from './places/help.js';
 import { loadImportReminders } from './places/imports.js';
@@ -3509,15 +3509,14 @@ async function confirmAddToCollection(selectEl) {
 async function reconnect() {
   showToast('Reconnecting...', '');
   await checkHealth();
-  // Reload only what failed, never redraw the page: an edit in progress and the
-  // scroll position stay
+  // Reconnect is not your doing, so it must not cost you an edit in progress or
+  // your scroll position: reload only what failed. A redraw after your own change
+  // is another matter (see "How a screen is built" in docs/ux-object-model-design.md)
   const path = location.pathname;
   if (failedPath === path) { render(); return; }
   if (path === '/' || path.startsWith('/day/') || path === '/library') { refreshTimeline(); return; }
   if (path === '/people' || path.startsWith('/people/')) {
-    // Nothing to lose on these pages: draw them again, a failed load included
-    redrawPeople();
-    render();
+    if (peopleFailed(path)) render();
     return;
   }
   if (path === '/search') {
