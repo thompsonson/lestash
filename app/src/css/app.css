@@ -102,6 +102,7 @@ main {
   border: 1px solid var(--border); border-radius: 4px;
   padding: 0.4rem 0.6rem;
 }
+.filters select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .filters select:focus, .filters input:focus {
   outline: none; border-color: var(--accent);
 }
@@ -1098,3 +1099,10 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 @media (min-width: 720px) { .serves-row .collection-moves { flex-direction: row; align-items: center; } }
 .landmark-badge { color: var(--c-yellow); border-color: var(--c-yellow); }
 .intention-new input { flex: 1; min-width: 0; }
+
+/* The item picker above a phone's keyboard (#466; picker.js, "Above the keyboard") */
+.picker-search { scroll-margin-top: 2.5rem; }
+@media (pointer: coarse) {
+  .picker-results { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .picker-room { padding-bottom: 60dvh; }
+}

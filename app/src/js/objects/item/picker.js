@@ -54,13 +54,18 @@ const el = (prefix, part) => document.getElementById(`${prefix}-${part}`);
 // Clear the picker. The context says what is being attached: the shared link and
 // text, and the item open (never offered).
 export function attachPickerReset(prefix, context = {}) {
+  liftOnFocus(prefix);
   const st = stateOf(prefix);
   if (st.timer) clearTimeout(st.timer);
   Object.assign(st, { timer: null, selectedId: null, kind: '', seq: (st.seq || 0) + 1, context });
   const search = el(prefix, 'search');
   if (search) search.value = '';
   const results = el(prefix, 'results');
-  if (results) { results.style.display = 'none'; results.innerHTML = ''; }
+  if (results) {
+    results.style.display = 'none';
+    results.innerHTML = '';
+    results.parentElement.classList.remove('picker-room');
+  }
   const selected = el(prefix, 'selected');
   if (selected) selected.style.display = 'none';
 }
@@ -95,6 +100,35 @@ function show(prefix, html) {
   if (!results) return;
   results.innerHTML = html;
   results.style.display = html ? 'block' : 'none';
+  results.classList.add('picker-results');
+  results.parentElement.classList.toggle('picker-room', !!html);
+  lift(prefix);
+}
+
+// ── Above the keyboard ─────────────────────────────────────────────────────────
+// On a phone the keyboard covers the lower half of the screen, and the results
+// sit under the search box (#466). While the box has focus, it is scrolled to the
+// top of whatever scrolls, sheet or dialog; on a touch screen the CSS gives the
+// results a height that fits above the keyboard (.picker-results) and room below
+// them to scroll into (.picker-room).
+
+const touch = () => window.matchMedia('(pointer: coarse)').matches;
+
+function lift(prefix) {
+  const search = el(prefix, 'search');
+  if (!search || document.activeElement !== search || !touch()) return;
+  search.scrollIntoView({ block: 'start' });
+}
+
+function liftOnFocus(prefix) {
+  const search = el(prefix, 'search');
+  if (!search || search.dataset.lifts) return;
+  search.dataset.lifts = '1';
+  search.classList.add('picker-search');
+  search.addEventListener('focus', () => {
+    lift(prefix);
+    setTimeout(() => lift(prefix), 350);  // again once the keyboard is up
+  });
 }
 
 // ── Before you type ────────────────────────────────────────────────────────────
