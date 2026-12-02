@@ -49,8 +49,8 @@ fn pending_share_candidates(app: &tauri::AppHandle) -> Vec<PathBuf> {
     candidates.push(PathBuf::from("/data/data/dev.lestash.app/cache/pending_share.json"));
     candidates.push(PathBuf::from("/data/user/0/dev.lestash.app/cache/pending_share.json"));
 
-    // Fallback to temp dir
-    candidates.push(std::env::temp_dir().join("pending_share.json"));
+    // Never the system temp folder: on desktop it is shared and anyone can write
+    // there, and these folders decide which files the page may read (#462).
 
     candidates
 }
@@ -120,6 +120,26 @@ fn shared_file_in(path: &Path, dirs: &[PathBuf]) -> Option<PathBuf> {
         .then_some(real)
 }
 
+/// Read the file the check passed, through one open handle: if the name was
+/// swapped for a link or another file after the check, the handle and the name
+/// no longer agree, and nothing is read (#462).
+fn read_checked(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let opened = file.metadata()?;
+        let named = std::fs::symlink_metadata(path)?;
+        if !named.file_type().is_file() || opened.dev() != named.dev() || opened.ino() != named.ino() {
+            return Err(std::io::Error::other("the shared file changed while it was read"));
+        }
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// Read a shared file and return its contents as base64 so the frontend
 /// can upload it via fetch (which uses Android's native network stack and
 /// works through Tailscale VPN, unlike reqwest).
@@ -133,8 +153,7 @@ pub async fn read_shared_file(
         return Err(format!("Not a shared file: {file_path}"));
     };
     let path = real.as_path();
-
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = read_checked(path).map_err(|e| e.to_string())?;
 
     let mime_type = match path
         .extension()
@@ -225,5 +244,20 @@ mod tests {
         }
         fs::remove_dir_all(dir).unwrap();
         fs::remove_dir_all(outside).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_swapped_for_a_link_is_not_read() {
+        let dir = scratch("swap");
+        let f = dir.join("shared_6.pdf");
+        fs::write(&f, b"ok").unwrap();
+        assert_eq!(super::read_checked(&f).unwrap(), b"ok");
+        let secret = dir.join("secret");
+        fs::write(&secret, b"no").unwrap();
+        fs::remove_file(&f).unwrap();
+        std::os::unix::fs::symlink(&secret, &f).unwrap();
+        assert!(super::read_checked(&f).is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 }
