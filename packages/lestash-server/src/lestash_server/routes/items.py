@@ -83,6 +83,8 @@ def list_items(
     exclude_kind: str | None = Query(None, description="Comma-separated kinds to leave out"),
     person: int | None = Query(None, description="Items this person made, voiced or received"),
     role: str | None = Query(None, description="With person: only this role (author, creator...)"),
+    intention: int | None = Query(None, description="Items that serve this intention"),
+    landmark: bool | None = Query(None, description="With intention: only landmarks, or none"),
     year: str | None = Query(None, pattern=r"^\d{4}$", description="Made in this year"),
     top_level: bool = Query(False, description="Only items not part of another, whatever else"),
     sort: Literal["recent", "oldest", "title"] = Query("recent", description="Order of the list"),
@@ -103,12 +105,14 @@ def list_items(
         where.append("items.parent_id = ?")
         params.append(parent_id)
     else:
-        # A tag lists whatever carries it, and a person whatever they made, children
-        # (a reply, a highlight) included
-        if top_level or (not include_children and not tag and person is None):
+        # A tag lists whatever carries it, a person whatever they made, and an intention
+        # whatever serves it, children (a reply, a highlight) included
+        if top_level or (not include_children and not tag and person is None and intention is None):
             where.append("items.parent_id IS NULL")
-        # Stubs are known by their address only; their detail view shows them
-        where.append("items.held = 1")
+        # Stubs are known by their address only; their detail view shows them. One that
+        # serves an intention is listed there, as you linked it
+        if intention is None:
+            where.append("items.held = 1")
 
     if tag:
         joins = (
@@ -137,6 +141,16 @@ def list_items(
             agent += " AND ag.role = ?"
             params.append(role)
         where.append(f"EXISTS ({agent})")
+
+    if intention is not None:
+        serves = (
+            "SELECT 1 FROM intention_links ol WHERE ol.item_id = items.id AND ol.intention_id = ?"
+        )
+        params.append(intention)
+        if landmark is not None:
+            serves += " AND ol.landmark = ?"
+            params.append(int(landmark))
+        where.append(f"EXISTS ({serves})")
 
     if year:
         where.append("strftime('%Y', items.created_at) = ?")

@@ -42,6 +42,8 @@ List items with filters and pagination.
 | `exclude_kind` | string | — | Comma-separated kinds to leave out (e.g. `reaction`) |
 | `person` | int | — | Items this person made, voiced, published or received (children included) |
 | `role` | string | — | With `person`: only this role (`author`, `creator`, `narrator`, `publisher`, `recipient`) |
+| `intention` | int | — | Items that serve this intention, parts and stubs included |
+| `landmark` | bool | — | With `intention`: only its landmarks (`true`), or only the rest (`false`) |
 | `year` | `YYYY` | — | Made in this year (`created_at`) |
 | `sort` | string | `recent` | `recent`, `oldest` or `title` |
 | `top_level` | bool | false | Only items not part of another, even with `tag` or `person` (which otherwise include parts) |
@@ -515,7 +517,7 @@ An intention: `id`, `statement`, `version` (of the statement), `stance` (`curren
 
 ### `GET /api/intentions`
 
-Every intention, most recently changed first. `?state=` lists one state.
+Every intention, most recently changed first. `?state=` lists one state. `?item_id=` or `?collection_id=` lists only the intentions that thing serves.
 
 ### `POST /api/intentions`
 

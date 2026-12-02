@@ -19,6 +19,8 @@ import { relatedSectionHtml, loadRelated } from './objects/item/related.js';
 import { renderCollectionCard } from './objects/collection/card.js';
 import { renderCollectionPage } from './objects/collection/page.js';
 import { loadThemes } from './objects/theme/list.js';
+import { servesSectionHtml, loadServes } from './objects/intention/serves.js';
+import { startIntentions } from './places/intentions.js';
 import { startTimeline, redrawTimeline } from './places/timeline.js';
 import { startPeople, redrawPeople } from './places/people.js';
 import { startLibrary, redrawLibrary } from './places/library.js';
@@ -185,7 +187,7 @@ async function debugTestConnection() {
 const TAB_PATHS = {
   timeline: '/', recent: '/recent', notes: '/notes', search: '/search', people: '/people',
   library: '/library', more: '/more',
-  collections: '/collections', sources: '/settings/sources',
+  collections: '/collections', intentions: '/intentions', sources: '/settings/sources',
   stats: '/settings/stats', debug: '/settings/debug',
 };
 
@@ -533,6 +535,9 @@ function renderItemView(item) {
 
   // Related items: suggestions, then similar ones (#219; whole held items only)
   html += relatedSectionHtml(item);
+
+  // The intentions it serves, a landmark of some (#450)
+  html += servesSectionHtml('item', item.id);
 
   // Its place on the Kobo, and its versions (#338; hidden unless it has either)
   html += koboSectionHtml(item);
@@ -1114,6 +1119,7 @@ function renderItemView(item) {
 
   // Related and similar items, each with "Related" and "Not related" (#219)
   loadRelated(item, showToast, (data) => loadLinks(item.id, data));
+  loadServes('item', item.id, showToast);
 }
 
 const ACTIVITY_SHOWN = 20;
@@ -3569,6 +3575,7 @@ checkHealth();
 startTimeline(() => showOnly('tab-timeline', 'timeline'));
 startPeople(showOnly);
 startLibrary(showOnly);
+startIntentions(showOnly, showToast);
 route(/^\/more$/, () => showOnly('tab-more', 'more'));
 startHelp(showOnly);
 // Draw once your name is known ("Matt" in bylines), waiting no more than 1.5 s

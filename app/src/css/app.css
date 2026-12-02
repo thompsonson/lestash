@@ -1075,3 +1075,26 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .t-due { background: var(--surface); border-left: 3px solid var(--warn); border-radius: 0 var(--radius) var(--radius) 0; padding: 0.6rem 0.7rem; margin: 0 0 0.6rem; font-size: 0.85rem; }
 .t-due-acts { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.45rem; font-size: 0.8rem; }
 .kind-import { --k: var(--ok); }
+
+/* Intentions (#450): the state control, the landmark star, history rows */
+.intention-states { margin: 0.5rem 0 0.75rem; }
+.intention-tag { font-size: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0 0.4rem; }
+.intention-search input { flex: 1; min-width: 0; width: 100%; }
+.intention-state-active { border-color: var(--accent); color: var(--accent-text); }
+.intention-state-faded, .intention-state-discarded { color: var(--muted); }
+.intention-state-realised { border-color: var(--ok); color: var(--ok); }
+.intention-kind { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
+.intention-link .collection-moves button[aria-pressed="true"] { color: var(--c-yellow); }
+.intention-revise-form textarea { width: 100%; box-sizing: border-box; }
+.intention-picker-results { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
+.intention-picker-selected { font-size: 0.8rem; color: var(--accent-text); margin-top: 0.25rem; }
+.intention-history { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.35rem; }
+.intention-history summary { cursor: pointer; }
+.intention-record { font-size: 0.8rem; margin: 0.25rem 0 0 1rem; }
+.intention-history-section > summary { cursor: pointer; }
+.link-btn { background: none; border: none; padding: 0; color: var(--link); cursor: pointer; font: inherit; text-decoration: underline; }
+.serves-row .item-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+/* On a wide screen the two buttons sit side by side, so the card stays one line tall */
+@media (min-width: 720px) { .serves-row .collection-moves { flex-direction: row; align-items: center; } }
+.landmark-badge { color: var(--c-yellow); border-color: var(--c-yellow); }
+.intention-new input { flex: 1; min-width: 0; }

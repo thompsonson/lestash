@@ -742,5 +742,14 @@ Tasks, on the phone then the desktop:
 6. Fade the intention, then bring it back.
 7. From the paper's page, find every intention it serves.
 
+### As built (#450)
+
+The proposals above are built, for your walkthrough to try rather than to imagine:
+
+- **More › Intentions** (`/intentions`): add one in your words; active first, then Faded, Realised and Discarded, collapsed. Each card shows its state and "N landmarks · N items · N collections".
+- **An intention's page** (`/intentions/<id>`): the statement and version, with Revise; the four states as one control, changed at once; Landmarks, Items by kind, and Collections, each row with ☆/★ and ✕; Add an item (the share dialogs' picker), as a landmark or not; Add a collection; History, collapsed, one line per change.
+- **Serves**, on an item's page and a collection's page: each intention it serves, a ★ Landmark badge where the item is one, "Make it a landmark" or "Not a landmark", Remove, and "+ Serve an intention…".
+- No screen deletes an intention or a collection.
+
 Round 4 closes when the walkthrough has confirmed, changed or dropped each proposal above.
 The confirmed changes become build issues, as the next waypoints in #268.
