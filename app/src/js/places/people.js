@@ -11,7 +11,13 @@ import { drawPerson } from '../objects/person/page.js';
 const SWITCHES = [['people', 'People'], ['channels', 'Channels'], ['ai', 'AI']];
 const PAGE = 50;
 
+// Which list a load belongs to (#460 r4.1). Returning to the address the list
+// shows keeps it, with its Load more pages and scroll, so `shown` only decides
+// whether to reload. Each reload makes a new owner token; a load changes the
+// page only while its token is the owner, never by comparing addresses, since
+// an older list and a newer one can share an address.
 let shown = null;
+let owner = null;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -48,6 +54,8 @@ async function drawList(url, draw) {
   const key = url.search;
   if (key === shown) return;
   shown = key;
+  const mine = {};
+  owner = mine;
   const list = tab.querySelector('.people-list');
   const more = tab.querySelector('.people-more');
   const count = tab.querySelector('.people-count');
@@ -60,7 +68,7 @@ async function drawList(url, draw) {
     if (q) params.set('q', q);
     try {
       const data = await api(`/api/people?${params}`);
-      if (shown !== key) return;
+      if (owner !== mine) return;
       if (offset === 0) list.innerHTML = '';
       data.people.forEach(p => list.appendChild(renderPersonCard(p)));
       offset += data.people.length;
@@ -68,17 +76,17 @@ async function drawList(url, draw) {
       more.style.display = offset < data.total ? '' : 'none';
       if (!data.total) list.innerHTML = '<div class="empty-state">No one here yet.</div>';
     } catch (e) {
-      if (shown !== key) return;
+      if (owner !== mine) return;
       if (offset > 0) {
         // A later page: the list stays, and Load more tries it again
         showToast(`Could not load more: ${e.message}`, 'error');
         return;
       }
-      shown = null;
+      shown = null;  // a failed list is never kept: the next visit loads again
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
       draw.failed();
     } finally {
-      if (shown === key || shown === null) more.disabled = false;  // a newer list owns the button
+      if (owner === mine) more.disabled = false;  // a newer list owns the button
     }
   };
   more.onclick = load;
