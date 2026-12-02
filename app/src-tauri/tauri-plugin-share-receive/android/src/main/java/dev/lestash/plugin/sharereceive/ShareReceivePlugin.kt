@@ -50,7 +50,14 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         super.load(webView)
-        receive(activity.intent)  // a share that started the app
+        // A share that started the app. Android hands the same intent back when the
+        // app is reopened from Recents, after it was handled, so that one is skipped.
+        // Rotation and theme changes don't recreate the activity (configChanges in
+        // the manifest), so they never hand it back.
+        val intent = activity.intent
+        if (intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            receive(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -68,7 +75,7 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
     private fun receive(intent: Intent?) {
         val share = intent?.let { read(it) } ?: return
         pending.set(share)
-        // Handled: the same intent must not import twice if the page reloads.
+        // Handled: the same intent must not import twice if the plugin loads again.
         activity.intent = Intent(Intent.ACTION_MAIN)
     }
 
