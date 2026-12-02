@@ -95,6 +95,7 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
                 val name = nameOf(uri)
                 copy(uri, typeOf(uri, mimeType, name), name ?: "shared_image.jpg")?.let { files.put(it) }
             }
+            if (files.length() == 0) return null  // none could be read: keep any share still waiting
         } else if (mimeType.startsWith("audio/") || mimeType.startsWith("image/")) {
             val uri = sharedStream(intent) ?: return null
             val fallback = if (mimeType.startsWith("audio/")) "shared_audio.m4a" else "shared_image.jpg"
