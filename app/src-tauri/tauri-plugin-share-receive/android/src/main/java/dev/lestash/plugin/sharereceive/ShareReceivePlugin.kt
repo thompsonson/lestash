@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
@@ -83,11 +84,15 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
         if (action == Intent.ACTION_SEND_MULTIPLE && mimeType.startsWith("image/")) {
             val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
                 ?.filter { isForeignContent(it) } ?: return null
-            for (uri in uris) copy(uri, typeOf(uri, mimeType), nameOf(uri) ?: "shared_image.jpg")?.let { files.put(it) }
+            for (uri in uris) {
+                val name = nameOf(uri)
+                copy(uri, typeOf(uri, mimeType, name), name ?: "shared_image.jpg")?.let { files.put(it) }
+            }
         } else if (mimeType.startsWith("audio/") || mimeType.startsWith("image/")) {
             val uri = sharedStream(intent) ?: return null
             val fallback = if (mimeType.startsWith("audio/")) "shared_audio.m4a" else "shared_image.jpg"
-            files.put(copy(uri, typeOf(uri, mimeType), nameOf(uri) ?: fallback) ?: return null)
+            val name = nameOf(uri)
+            files.put(copy(uri, typeOf(uri, mimeType, name), name ?: fallback) ?: return null)
         } else if (mimeType == "application/pdf") {
             val uri = sharedStream(intent) ?: return null
             files.put(copy(uri, "application/pdf", nameOf(uri) ?: "shared.pdf") ?: return null)
@@ -204,9 +209,19 @@ class ShareReceivePlugin(private val activity: Activity) : Plugin(activity) {
         return base in TEXT_TYPES
     }
 
-    /** The stream's own type, else the share's. */
-    private fun typeOf(uri: Uri, fallback: String): String =
-        streamType(uri)?.takeIf { '/' in it && '*' !in it } ?: fallback
+    /**
+     * A concrete type for a shared audio or image file, of the share's own family:
+     * the stream's type, else one from the name's suffix, else the share's, else a
+     * default. Never a wildcard type, or application/octet-stream.
+     */
+    private fun typeOf(uri: Uri, shared: String, name: String?): String {
+        val family = shared.substringBefore('/') + "/"
+        fun concrete(type: String?) = type?.takeIf { it.startsWith(family) && '*' !in it }
+        val bySuffix = name?.substringAfterLast('.', "")?.lowercase()
+            ?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+        return concrete(streamType(uri)) ?: concrete(bySuffix) ?: concrete(shared)
+            ?: if (family == "audio/") "audio/mp4" else "image/jpeg"
+    }
 
     private fun streamType(uri: Uri): String? =
         try { activity.contentResolver.getType(uri) } catch (e: Exception) { null }
