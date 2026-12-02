@@ -35,7 +35,9 @@ export const routerReady = new Promise((resolve) => { ready = resolve; });
 // Register a page: `pattern` matches the path; `page(match, url, draw)` draws it and
 // may return a promise that settles once its main content is on the page. `draw`:
 // - draw.current(): false once a newer draw has started; a stale draw stops there.
-// - draw.failed(): its load failed, so recover() draws it again.
+// - draw.failed(): its load failed, so recover() draws it again. It counts while the
+//   address is still the one shown, even from a draw a newer one of the same address
+//   left to finish (the People list keeps a load in flight rather than start again).
 // - draw.again: true for redraw(), after your own change: keep the old page until
 //   the new one is ready, with no spinner.
 // `refresh`, optional: what recover() does on this page when it loaded.
@@ -194,7 +196,7 @@ export async function render({ restoring = false, again = false } = {}) {
   const draw = {
     again,
     current: () => rendering === token,
-    failed: () => { if (rendering === token) failedHref = href; },
+    failed: () => { if (here() === href) failedHref = href; },
   };
   ready();  // the page is chosen; its content may still be loading
   try {

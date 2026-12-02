@@ -141,5 +141,5 @@ export async function drawPerson(id, container, url, draw) {
   };
   more.addEventListener('click', load);
   // Load more, which stays, retries a later page
-  if (!(await load())) draw.failed();
+  if (!(await load()) && draw.current()) draw.failed();
 }

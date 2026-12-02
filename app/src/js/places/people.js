@@ -78,7 +78,7 @@ async function drawList(url, draw) {
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
       draw.failed();
     } finally {
-      more.disabled = false;
+      if (shown === key || shown === null) more.disabled = false;  // a newer list owns the button
     }
   };
   more.onclick = load;
