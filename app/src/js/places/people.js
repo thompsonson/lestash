@@ -52,8 +52,10 @@ async function drawList(url, draw) {
   const more = tab.querySelector('.people-more');
   const count = tab.querySelector('.people-count');
   list.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+  more.style.display = 'none';  // the last list's button goes until this one knows its total
   let offset = 0;
   const load = async () => {
+    more.disabled = true;  // one request at a time, so a double click loads a page once
     const params = new URLSearchParams({ switch: sw, limit: PAGE, offset });
     if (q) params.set('q', q);
     try {
@@ -75,6 +77,8 @@ async function drawList(url, draw) {
       shown = null;
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
       draw.failed();
+    } finally {
+      more.disabled = false;
     }
   };
   more.onclick = load;
