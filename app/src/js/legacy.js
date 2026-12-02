@@ -3503,8 +3503,9 @@ async function confirmAddToCollection(selectEl) {
 async function reconnect() {
   showToast('Reconnecting...', '');
   await checkHealth();
-  // Reload only what failed, never redraw the page: an edit in progress and the
-  // scroll position stay
+  // Reconnect is not your doing, so it must not cost you an edit in progress or
+  // your scroll position: reload only what failed. A redraw after your own change
+  // is another matter (see "How a screen is built" in docs/ux-object-model-design.md)
   const path = location.pathname;
   if (failedPath === path) { render(); return; }
   if (path === '/' || path.startsWith('/day/') || path === '/library') { refreshTimeline(); return; }
