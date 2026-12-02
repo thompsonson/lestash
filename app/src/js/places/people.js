@@ -4,16 +4,20 @@
 import { api } from '../api.js';
 import { route, navigate } from '../router.js';
 import { escHtml } from '../util.js';
+import { showToast } from '../toast.js';
 import { renderPersonCard } from '../objects/person/card.js';
 import { drawPerson } from '../objects/person/page.js';
 
 const SWITCHES = [['people', 'People'], ['channels', 'Channels'], ['ai', 'AI']];
 const PAGE = 50;
 
+// Which list a load belongs to (#460 r4.1). Returning to the address the list
+// shows keeps it, with its Load more pages and scroll, so `shown` only decides
+// whether to reload. Each reload makes a new owner token; a load changes the
+// page only while its token is the owner, never by comparing addresses, since
+// an older list and a newer one can share an address.
 let shown = null;
-// The person page whose load failed, for reconnect to draw again
-let failedPerson = null;
-let personDraws = 0;
+let owner = null;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -37,7 +41,7 @@ function shell() {
   return tab;
 }
 
-async function drawList(url) {
+async function drawList(url, draw) {
   const tab = shell();
   const sw = url.searchParams.get('switch') || 'people';
   const q = url.searchParams.get('q') || '';
@@ -50,17 +54,21 @@ async function drawList(url) {
   const key = url.search;
   if (key === shown) return;
   shown = key;
+  const mine = {};
+  owner = mine;
   const list = tab.querySelector('.people-list');
   const more = tab.querySelector('.people-more');
   const count = tab.querySelector('.people-count');
   list.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+  more.style.display = 'none';  // the last list's button goes until this one knows its total
   let offset = 0;
   const load = async () => {
+    more.disabled = true;  // one request at a time, so a double click loads a page once
     const params = new URLSearchParams({ switch: sw, limit: PAGE, offset });
     if (q) params.set('q', q);
     try {
       const data = await api(`/api/people?${params}`);
-      if (shown !== key) return;
+      if (owner !== mine) return;
       if (offset === 0) list.innerHTML = '';
       data.people.forEach(p => list.appendChild(renderPersonCard(p)));
       offset += data.people.length;
@@ -68,9 +76,17 @@ async function drawList(url) {
       more.style.display = offset < data.total ? '' : 'none';
       if (!data.total) list.innerHTML = '<div class="empty-state">No one here yet.</div>';
     } catch (e) {
-      if (shown !== key) return;
-      shown = null;
+      if (owner !== mine) return;
+      if (offset > 0) {
+        // A later page: the list stays, and Load more tries it again
+        showToast(`Could not load more: ${e.message}`, 'error');
+        return;
+      }
+      shown = null;  // a failed list is never kept: the next visit loads again
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
+      draw.failed();
+    } finally {
+      if (owner === mine) more.disabled = false;  // a newer list owns the button
     }
   };
   more.onclick = load;
@@ -78,22 +94,9 @@ async function drawList(url) {
 }
 
 export function startPeople(show) {
-  route(/^\/people$/, (m, url) => { show('tab-people', 'people'); return drawList(url); });
-  route(/^\/people\/(me|\d+)$/, async ([, id], url) => {
+  route(/^\/people$/, (m, url, draw) => { show('tab-people', 'people'); return drawList(url, draw); });
+  route(/^\/people\/(me|\d+)$/, ([, id], url, draw) => {
     show('item-view', 'people');
-    const container = document.getElementById('item-view-content');
-    const mine = ++personDraws;
-    const drawn = await drawPerson(id, container, url);
-    // Only the latest draw says whether the page failed; an older one finishing late is ignored
-    if (mine === personDraws) failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
-    return drawn;
+    return drawPerson(id, document.getElementById('item-view-content'), url, draw);
   });
-}
-
-// Whether the People page at this address failed to load, so reconnect should draw it
-// again; one that loaded is left as it is, with anything typed on it. Design choice
-// (r3.1 on #457, 2 Dec 2026): a person page whose items failed is drawn again whole,
-// so a byline edit in progress on it is lost
-export function peopleFailed(path) {
-  return path === '/people' ? shown === null : path === failedPerson;
 }

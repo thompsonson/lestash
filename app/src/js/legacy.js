@@ -22,7 +22,7 @@ import { loadThemes } from './objects/theme/list.js';
 import { servesSectionHtml, loadServes } from './objects/intention/serves.js';
 import { startIntentions } from './places/intentions.js';
 import { startTimeline, redrawTimeline } from './places/timeline.js';
-import { startPeople, peopleFailed } from './places/people.js';
+import { startPeople } from './places/people.js';
 import { startLibrary, redrawLibrary } from './places/library.js';
 import { startHelp } from './places/help.js';
 import { loadImportReminders } from './places/imports.js';
@@ -36,7 +36,8 @@ import {
 import { selfName, selfReady } from './objects/person/self.js';
 import { setSheet, onSheetClose } from './sheet.js';
 import {
-  route, navigate, back, render, setAddress, startRouter, routerReady, cacheItem, cachedItem,
+  route, navigate, back, render, redraw, recover, setAddress, startRouter, routerReady, cacheItem,
+  cachedItem,
 } from './router.js';
 
 /* ── Error visibility (Android WebView debugging) ── */
@@ -279,8 +280,6 @@ function renderChatBubble(item) {
 }
 
 /* ── Item and collection pages ── */
-// The item or collection address that could not load, so Reconnect redraws it
-let failedPath = null;
 function openItemView(item) {
   navigate(`/items/${cacheItem(item).id}`);
 }
@@ -298,9 +297,8 @@ function closeItemView() {
   back(path.startsWith('/collections/') ? '/collections' : path.startsWith('/people/') ? '/people' : '/');
 }
 
-route(/^\/items\/(\d+)$/, async ([, id]) => {
+route(/^\/items\/(\d+)$/, async ([, id], url, draw) => {
   showOnly('item-view', null);
-  failedPath = null;
   let item = cachedItem(id);
   if (!item) {
     const container = document.getElementById('item-view-content');
@@ -308,14 +306,13 @@ route(/^\/items\/(\d+)$/, async ([, id]) => {
     try {
       item = cacheItem(await api(`/api/items/${id}?include_children=true`));
     } catch (e) {
-      if (location.pathname === `/items/${id}`) {
-        container.innerHTML = `<div class="empty-state" style="padding:2rem">Item not found: ${escHtml(e.message)}</div>`;
-        failedPath = `/items/${id}`;
-      }
+      if (!draw.current()) return;
+      container.innerHTML = `<div class="empty-state" style="padding:2rem">Item not found: ${escHtml(e.message)}</div>`;
+      draw.failed();
       return;
     }
   }
-  if (location.pathname !== `/items/${id}`) return;  // the user moved on meanwhile
+  if (!draw.current()) return;  // the user moved on meanwhile
   rememberOpened(item);
   renderItemView(item);
 });
@@ -1375,7 +1372,7 @@ document.getElementById('search-mode').addEventListener('change', () => {
 });
 
 let searchShown = null;
-route(/^\/search$/, (m, url) => {
+route(/^\/search$/, async (m, url, draw) => {
   showOnly('tab-search', 'search');
   const input = document.getElementById('search-input');
   const q = (url.searchParams.get('q') || '').trim();
@@ -1395,7 +1392,7 @@ route(/^\/search$/, (m, url) => {
     document.getElementById('search-status').textContent = 'Tip: use "quotes" for exact phrases, -"quotes" to exclude one, word* for prefix, AND/OR/NOT for boolean';
     return;
   }
-  return doSearch(q);
+  if ((await doSearch(q)) === false) draw.failed();
 });
 
 // A result found by one of its parts (a chat's round, a post's reply, a book's
@@ -1468,7 +1465,7 @@ async function doSearch(q) {
     });
   } catch (e) {
     if (seq !== searchSeq) return;
-    searchShown = null;  // coming back to this search tries again
+    searchShown = null;  // coming back to this search, or a reconnect, tries again
     // Keep the failure on the page, not only in a toast that fades.
     // api() throws "<status>: <body>"; show the server's detail when there is one.
     let reason = e.message;
@@ -1484,6 +1481,7 @@ async function doSearch(q) {
     status.textContent = `Search failed (${mode})`;
     list.innerHTML = `<div class="empty-state">Search failed: ${escHtml(reason)}</div>`;
     showToast(`Search failed: ${reason}`, 'error');
+    return false;
   }
 }
 
@@ -3134,31 +3132,30 @@ async function loadCollections() {
   }
 }
 
-route(/^\/collections$/, () => showTab('collections'));
-route(/^\/collections\/(\d+)$/, async ([, id]) => {
+// These lists are fetched again on reconnect: what they show may have changed meanwhile
+route(/^\/collections$/, () => showTab('collections'), { refresh: () => showTab('collections') });
+route(/^\/collections\/(\d+)$/, async ([, id], url, draw) => {
   showOnly('item-view', 'collections');
-  failedPath = null;
   const container = document.getElementById('item-view-content');
-  container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
-  const show = async () => {
-    const detail = await api(`/api/collections/${id}`);
-    if (location.pathname !== `/collections/${id}`) return;  // the user moved on meanwhile
-    renderCollectionPage(container, detail, {
-      toast: showToast,
-      reload: () => show().catch(e => showToast('Failed: ' + e.message, 'error')),
-    });
-  };
+  if (!draw.again) container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+  let detail;
   try {
-    await show();
+    detail = await api(`/api/collections/${id}`);
   } catch (e) {
-    if (location.pathname !== `/collections/${id}`) return;
+    if (!draw.current()) return;
+    if (draw.again) { showToast('Failed: ' + e.message, 'error'); return; }
     container.innerHTML = `<div class="empty-state" style="padding:2rem">Collection not found: ${escHtml(e.message)}</div>`;
-    failedPath = `/collections/${id}`;
+    draw.failed();
+    return;
   }
+  if (!draw.current()) return;  // a newer draw, or the user moved on meanwhile
+  renderCollectionPage(container, detail, { toast: showToast, reload: () => redraw(`/collections/${id}`) });
 });
 
-route(/^\/(recent|notes)$/, ([, tab]) => showTab(tab));
-route(/^\/settings\/(sources|stats|debug)$/, ([, tab]) => showTab(tab));
+const tabRoute = ([, tab]) => showTab(tab);
+const tabRefresh = { refresh: () => showTab(location.pathname.split('/').pop()) };
+route(/^\/(recent|notes)$/, tabRoute, tabRefresh);
+route(/^\/settings\/(sources|stats|debug)$/, tabRoute, tabRefresh);
 
 function openNewCollectionDialog() {
   document.getElementById('coll-name').value = '';
@@ -3509,27 +3506,9 @@ async function confirmAddToCollection(selectEl) {
 async function reconnect() {
   showToast('Reconnecting...', '');
   await checkHealth();
-  // Reconnect is not your doing, so it must not cost you an edit in progress or
-  // your scroll position: reload only what failed. A redraw after your own change
-  // is another matter (see "How a screen is built" in docs/ux-object-model-design.md)
-  const path = location.pathname;
-  if (failedPath === path) { render(); return; }
-  if (path === '/' || path.startsWith('/day/') || path === '/library') { refreshTimeline(); return; }
-  if (path === '/people' || path.startsWith('/people/')) {
-    if (peopleFailed(path)) render();
-    return;
-  }
-  if (path === '/search') {
-    // A failed search left searchShown empty: run it again, in place
-    const q = document.getElementById('search-input').value.trim();
-    if (q && searchShown === null) {
-      searchShown = q + '|' + document.getElementById('search-mode').value;
-      doSearch(q);
-    }
-    return;
-  }
-  const tab = Object.keys(TAB_PATHS).find(t => TAB_PATHS[t] === path);
-  if (tab && tab !== 'search') showTab(tab);
+  // A page that failed is drawn again; one that loaded stays as it is, unless it
+  // refreshes itself (router.js, "How a page redraws")
+  return recover();
 }
 
 /* ── Clipboard ── */
@@ -3571,9 +3550,9 @@ loadAppVersion().then(renderDebugInfo);
 renderDebugInfo();
 
 checkHealth();
-startTimeline(() => showOnly('tab-timeline', 'timeline'));
+startTimeline(() => showOnly('tab-timeline', 'timeline'), refreshTimeline);
 startPeople(showOnly);
-startLibrary(showOnly);
+startLibrary(showOnly, refreshTimeline);
 startIntentions(showOnly, showToast);
 route(/^\/more$/, () => showOnly('tab-more', 'more'));
 startHelp(showOnly);
