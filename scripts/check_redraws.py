@@ -332,6 +332,23 @@ def run(base: str, ids: dict) -> list[str]:
         settle(page)
         page.set_viewport_size({"width": 400, "height": 900})
 
+        # Every other page loads and takes a reconnect without a page error
+        for path in (
+            "/recent",
+            "/notes",
+            "/library",
+            "/collections",
+            "/more",
+            "/help",
+            "/settings/sources",
+            "/settings/stats",
+            "/settings/debug",
+            "/day/2026-03-01",
+        ):
+            page.goto(base + path)
+            settle(page, 800)
+            reconnect(page)
+
         c.check("no page errors", not errors)
         for e in errors:
             print("   ", e)
