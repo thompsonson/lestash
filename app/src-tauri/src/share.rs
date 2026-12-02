@@ -1,6 +1,6 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -92,18 +92,47 @@ pub async fn check_pending_share(
     })
 }
 
+/// The folders the share handler writes to: those holding `pending_share.json`.
+fn share_dirs(app: &tauri::AppHandle) -> Vec<PathBuf> {
+    pending_share_candidates(app)
+        .iter()
+        .filter_map(|p| p.parent().map(Path::to_path_buf))
+        .collect()
+}
+
+/// The page names a shared file by path, and this command reads and then deletes
+/// it, so only a file the share handler wrote passes: a `shared_*` file directly in
+/// one of the share folders, after symlinks are resolved (#462). Anything else,
+/// including a path that does not exist, is refused.
+fn shared_file_in(path: &Path, dirs: &[PathBuf]) -> Option<PathBuf> {
+    let real = path.canonicalize().ok()?;
+    if !real.is_file() {
+        return None;
+    }
+    let name = real.file_name()?.to_str()?;
+    if !name.starts_with("shared_") {
+        return None;
+    }
+    let parent = real.parent()?;
+    dirs.iter()
+        .filter_map(|d| d.canonicalize().ok())
+        .any(|d| d == parent)
+        .then_some(real)
+}
+
 /// Read a shared file and return its contents as base64 so the frontend
 /// can upload it via fetch (which uses Android's native network stack and
 /// works through Tailscale VPN, unlike reqwest).
 #[tauri::command]
 pub async fn read_shared_file(
+    app: tauri::AppHandle,
     file_path: String,
     file_name: String,
 ) -> Result<SharedFileData, String> {
-    let path = std::path::Path::new(&file_path);
-    if !path.exists() {
-        return Err(format!("Shared file not found: {file_path}"));
-    }
+    let Some(real) = shared_file_in(Path::new(&file_path), &share_dirs(&app)) else {
+        return Err(format!("Not a shared file: {file_path}"));
+    };
+    let path = real.as_path();
 
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
 
@@ -146,4 +175,55 @@ pub async fn read_shared_file(
         file_name,
         mime_type: mime_type.to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shared_file_in;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("lestash-share-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_shared_file_in_a_share_folder_passes() {
+        let dir = scratch("pass");
+        let f = dir.join("shared_1.m4a");
+        fs::write(&f, b"x").unwrap();
+        assert_eq!(shared_file_in(&f, std::slice::from_ref(&dir)), Some(f.canonicalize().unwrap()));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn other_files_are_refused() {
+        let dir = scratch("refuse");
+        let outside = scratch("outside");
+        let sub = dir.join("sub");
+        fs::create_dir_all(&sub).unwrap();
+        let other_name = dir.join("pending_share.json");
+        let nested = sub.join("shared_2.pdf");
+        let elsewhere = outside.join("shared_3.pdf");
+        for f in [&other_name, &nested, &elsewhere] {
+            fs::write(f, b"x").unwrap();
+        }
+        let dirs = [dir.clone()];
+        assert_eq!(shared_file_in(&other_name, &dirs), None, "wrong name");
+        assert_eq!(shared_file_in(&nested, &dirs), None, "in a subfolder");
+        assert_eq!(shared_file_in(&elsewhere, &dirs), None, "another folder");
+        assert_eq!(shared_file_in(&dir.join("sub/../../x/shared_4"), &dirs), None, "missing");
+        assert_eq!(shared_file_in(&dir.join("shared_5"), &dirs), None, "does not exist");
+        #[cfg(unix)]
+        {
+            let link = dir.join("shared_link.pdf");
+            std::os::unix::fs::symlink(&elsewhere, &link).unwrap();
+            assert_eq!(shared_file_in(&link, &dirs), None, "a link out of the folder");
+        }
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(outside).unwrap();
+    }
 }
