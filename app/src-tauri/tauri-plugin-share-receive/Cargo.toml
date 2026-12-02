@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-share-receive"
+version = "0.1.0"
+edition = "2021"
+description = "Tauri plugin that receives files and text shared to the app from other Android apps, and hands them to the page by id, never by path."
+publish = false
+links = "tauri-plugin-share-receive"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

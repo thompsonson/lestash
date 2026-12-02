@@ -94,9 +94,12 @@ The Android project lives in `app/src-tauri/gen/android/` and is committed to th
 
 Edit `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` directly. Intent filters, permissions, and other manifest entries are version-controlled and reviewable in PRs.
 
-### Custom MainActivity
+### Native Android code goes in plugins
 
-The share intent handler is at `app/src-tauri/gen/android/app/src/main/java/dev/lestash/app/MainActivity.kt`. A copy is also kept at `app/android-src/MainActivity.kt` for reference.
+- `MainActivity.kt` stays Tauri's own; add native Android code as a local Tauri plugin, the way Tauri recommends.
+- Shares from other apps: `app/src-tauri/tauri-plugin-share-receive`. It copies each shared file into the app's `shares` folder under an id it makes, and the page reads it by id (`get_share`, `read_share`); a path never comes from the page (#462).
+- Google sign-in: `app/src-tauri/tauri-plugin-google-auth`.
+- The share intent filters stay in `AndroidManifest.xml`.
 
 ### Upgrading Tauri
 
@@ -104,7 +107,7 @@ When upgrading the Tauri CLI version:
 1. Create a throwaway branch
 2. Run `cd app && npx tauri android init` (requires Android SDK)
 3. Diff the regenerated `gen/android/` against the committed version
-4. Merge changes manually, preserving custom manifest entries and MainActivity
+4. Merge changes manually, preserving custom manifest entries
 5. Test the build with `npx tauri android build`
 
 ## When Making Changes

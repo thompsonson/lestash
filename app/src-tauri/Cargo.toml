@@ -12,6 +12,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-google-auth = { path = "./tauri-plugin-google-auth" }
+tauri-plugin-share-receive = { path = "./tauri-plugin-share-receive" }
 whisper-rs = "0.16"
 cpal = "0.17"
 serde = { version = "1", features = ["derive"] }
@@ -23,7 +24,6 @@ anyhow = "1"
 dirs-next = "2"
 reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
 futures-util = "0.3"
-base64 = "0.22"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

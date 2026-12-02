@@ -2135,7 +2135,6 @@ name = "lestash-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
  "cpal",
  "dirs-next",
  "futures-util",
@@ -2146,6 +2145,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-google-auth",
  "tauri-plugin-opener",
+ "tauri-plugin-share-receive",
  "tauri-plugin-shell",
  "tokio",
  "tracing",
@@ -4384,6 +4384,17 @@ dependencies = [
  "url",
  "windows",
  "zbus",
+]
+
+[[package]]
+name = "tauri-plugin-share-receive"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
