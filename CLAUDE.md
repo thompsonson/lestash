@@ -64,6 +64,7 @@ Run as `uv run lestash <group> <command>` from the main checkout; `--help` on an
   - Organised by object, as in `docs/ux-object-model-design.md`: `js/objects/<object>/` holds its `card.js` and `page.js`; `js/places/` holds Timeline, Library, Search, People, Settings
   - Code still in the old single file moves out one waypoint at a time (#268); new screens go in modules, never back into it
   - Screens use the object names from the design doc (Item, Person, Channel, Activity, File, Topic, Collection)
+  - A new or changed screen starts with mock-ups the owner approves, and ends with a review page of screenshots before the merge ask: see "How a screen is built" in `docs/ux-object-model-design.md`
 
 ## Database backups
 
