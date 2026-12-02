@@ -1087,7 +1087,7 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .intention-kind { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
 .intention-link .collection-moves button[aria-pressed="true"] { color: var(--c-yellow); }
 .intention-revise-form textarea { width: 100%; box-sizing: border-box; }
-.intention-picker-results { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
+.intention-picker-results, .picker-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
 .intention-picker-selected { font-size: 0.8rem; color: var(--accent-text); margin-top: 0.25rem; }
 .intention-history { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.35rem; }
 .intention-history summary { cursor: pointer; }
