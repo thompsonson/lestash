@@ -35,7 +35,10 @@ pub struct SharedFileData {
 fn pending_share_candidates(app: &tauri::AppHandle) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
-    // Tauri's cache_dir (may include app identifier subdirectory)
+    // Tauri's cache_dir: on Android it is the app's own cacheDir; on desktop it is
+    // the user-wide cache (~/.cache), which other apps share, so it is left out
+    // there, since these folders decide which files the page may read (#462).
+    #[cfg(target_os = "android")]
     if let Ok(p) = app.path().cache_dir() {
         candidates.push(p.join("pending_share.json"));
     }
