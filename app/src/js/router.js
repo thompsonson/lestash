@@ -6,23 +6,44 @@
 //
 // Back (the browser's or Android's) with a dialog open closes the dialog and puts
 // the page's address back, so the page stays.
+//
+// How a page redraws (#459), the same on every page:
+// - Something you didn't do, such as a reconnect, never redraws a page that loaded:
+//   an edit in progress and the scroll position stay. A page whose load failed is
+//   drawn again (recover()).
+// - After your own change, a page may draw itself again (redraw()): the old page
+//   stays until the new one is ready, at the same scroll position. A half-done edit
+//   elsewhere on it may be lost (D1 on #451).
+// - Only the latest draw lands: each draw can ask whether it is still current.
+// - A page whose data goes stale with time (the Timeline) gives a `refresh`, which
+//   recover() calls when the page loaded.
+// See also "How a screen is built" in docs/ux-object-model-design.md.
 
 const routes = [];
 const items = new Map();
 const ITEM_CACHE_SIZE = 500;
 let rendering = null;
 let drawnPath = null;
+// The address whose latest draw failed to load, for recover() to draw again
+let failedHref = null;
 // The entry on screen, to put back when Back only closes a dialog
 let current = null;
 let ready;
 // Settles once the first page is drawn
 export const routerReady = new Promise((resolve) => { ready = resolve; });
 
-// Register a page: `pattern` matches the path; `page(match, url)` draws it and may
-// return a promise that settles once its main content is on the page.
-export function route(pattern, page) {
-  routes.push({ pattern, page });
+// Register a page: `pattern` matches the path; `page(match, url, draw)` draws it and
+// may return a promise that settles once its main content is on the page. `draw`:
+// - draw.current(): false once a newer draw has started; a stale draw stops there.
+// - draw.failed(): its load failed, so recover() draws it again.
+// - draw.again: true for redraw(), after your own change: keep the old page until
+//   the new one is ready, with no spinner.
+// `refresh`, optional: what recover() does on this page when it loaded.
+export function route(pattern, page, { refresh } = {}) {
+  routes.push({ pattern, page, refresh });
 }
+
+const here = () => location.pathname + location.search;
 
 function routeFor(pathname) {
   return routes.find(({ pattern }) => pattern.test(pathname));
@@ -132,8 +153,25 @@ function restoreScroll(y, token) {
   events.forEach((t) => el.addEventListener(t, stop, { passive: true }));
 }
 
-// ``restoring``: Back or Forward drew this page, so its saved place wins over a #fragment
-export async function render({ restoring = false } = {}) {
+// After your own change: draw the page at `path` again, in place. Nothing happens if
+// you have moved to another page meanwhile.
+export function redraw(path) {
+  if (location.pathname !== path) return Promise.resolve();
+  return render({ again: true });
+}
+
+// After a reconnect: draw the page again if its load failed, else let it refresh
+// itself if it has a way to; a page that loaded is otherwise left as it is.
+export function recover() {
+  if (failedHref === here()) return render();
+  const found = routeFor(location.pathname);
+  if (found && found.refresh) return found.refresh();
+  return Promise.resolve();
+}
+
+// ``restoring``: Back or Forward drew this page, so its saved place wins over a #fragment.
+// ``again``: redraw() after your own change; the scroll position is left where it is
+export async function render({ restoring = false, again = false } = {}) {
   const url = new URL(location.href);
   const upgraded = upgrade(url);
   if (upgraded) {
@@ -151,24 +189,34 @@ export async function render({ restoring = false } = {}) {
   if (!found) return navigate('/', { replace: true });
   const token = {};
   rendering = token;
+  failedHref = null;
+  const href = url.pathname + url.search;
+  const draw = {
+    again,
+    current: () => rendering === token,
+    failed: () => { if (rendering === token) failedHref = href; },
+  };
   ready();  // the page is chosen; its content may still be loading
   try {
-    await found.page(url.pathname.match(found.pattern), url);
+    await found.page(url.pathname.match(found.pattern), url, draw);
   } finally {
-    // A later navigation owns the scroll position. An address naming a part of the
-    // page (/collections#themes-title) opens there, unless Back or Forward restores a place
-    let anchor = null;
-    if (!restoring && url.hash) {
-      try {
-        anchor = document.getElementById(decodeURIComponent(url.hash.slice(1)));
-      } catch {
-        anchor = null;  // a malformed #fragment opens at the top
+    // redraw() is in place: you stay where you were
+    if (!again) {
+      // A later navigation owns the scroll position. An address naming a part of the
+      // page (/collections#themes-title) opens there, unless Back or Forward restores a place
+      let anchor = null;
+      if (!restoring && url.hash) {
+        try {
+          anchor = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+        } catch {
+          anchor = null;  // a malformed #fragment opens at the top
+        }
       }
-    }
-    if (rendering === token) {
-      // A hidden element can't be scrolled to: open as any other page would
-      if (anchor && anchor.getClientRects().length) anchor.scrollIntoView({ block: 'start' });
-      else restoreScroll(scrollY, token);
+      if (rendering === token) {
+        // A hidden element can't be scrolled to: open as any other page would
+        if (anchor && anchor.getClientRects().length) anchor.scrollIntoView({ block: 'start' });
+        else restoreScroll(scrollY, token);
+      }
     }
   }
 }

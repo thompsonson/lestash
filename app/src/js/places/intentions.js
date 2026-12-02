@@ -8,7 +8,7 @@ import { escHtml } from '../util.js';
 import { renderIntentionCard, STATES, STATE_WORDS } from '../objects/intention/card.js';
 import { drawIntention } from '../objects/intention/page.js';
 
-async function drawList(toast) {
+async function drawList(toast, draw) {
   const tab = document.getElementById('tab-intentions');
   tab.innerHTML = `
     <h2 class="help-title">Intentions</h2>
@@ -38,10 +38,12 @@ async function drawList(toast) {
   try {
     all = await api('/api/intentions');
   } catch (e) {
+    if (!draw.current()) return;
     box.innerHTML = `<div class="empty-state">Could not load intentions: ${escHtml(e.message)}</div>`;
+    draw.failed();
     return;
   }
-  if (location.pathname !== '/intentions') return;
+  if (!draw.current()) return;
   box.innerHTML = all.length ? '' : '<div class="empty-state">No intentions yet. Add one above.</div>';
   for (const state of STATES) {
     const these = all.filter(o => o.state === state);
@@ -62,12 +64,12 @@ async function drawList(toast) {
 }
 
 export function startIntentions(show, toast) {
-  route(/^\/intentions$/, () => {
+  route(/^\/intentions$/, (m, url, draw) => {
     show('tab-intentions', 'intentions');
-    return drawList(toast);
+    return drawList(toast, draw);
   });
-  route(/^\/intentions\/(\d+)$/, ([, id]) => {
+  route(/^\/intentions\/(\d+)$/, ([, id], url, draw) => {
     show('item-view', 'intentions');
-    return drawIntention(id, document.getElementById('item-view-content'), { toast });
+    return drawIntention(id, document.getElementById('item-view-content'), { toast, draw });
   });
 }

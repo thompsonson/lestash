@@ -61,6 +61,7 @@ Run as `uv run lestash <group> <command>` from the main checkout; `--help` on an
 - Default item listings filter `parent_id IS NULL`; children shown in detail view
 - Frontend: plain ES modules, no framework, no build step; one codebase for Tauri and the browser
   - `app/src/index.html` is the shell; `js/router.js` maps each address to exactly one page
+  - A page draws through the router's `draw` (current, failed, again) and `redraw()`, never its own counters or failure flags; see "How a page redraws" in `js/router.js`. After changing one, run `uv run --with playwright==1.47.0 python scripts/check_redraws.py`
   - Organised by object, as in `docs/ux-object-model-design.md`: `js/objects/<object>/` holds its `card.js` and `page.js`; `js/places/` holds Timeline, Library, Search, People, Settings
   - Code still in the old single file moves out one waypoint at a time (#268); new screens go in modules, never back into it
   - Screens use the object names from the design doc (Item, Person, Channel, Activity, File, Topic, Collection)

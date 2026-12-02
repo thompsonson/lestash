@@ -11,9 +11,6 @@ const SWITCHES = [['people', 'People'], ['channels', 'Channels'], ['ai', 'AI']];
 const PAGE = 50;
 
 let shown = null;
-// The person page whose load failed, for reconnect to draw again
-let failedPerson = null;
-let personDraws = 0;
 
 function shell() {
   const tab = document.getElementById('tab-people');
@@ -37,7 +34,7 @@ function shell() {
   return tab;
 }
 
-async function drawList(url) {
+async function drawList(url, draw) {
   const tab = shell();
   const sw = url.searchParams.get('switch') || 'people';
   const q = url.searchParams.get('q') || '';
@@ -71,6 +68,7 @@ async function drawList(url) {
       if (shown !== key) return;
       shown = null;
       list.innerHTML = `<div class="empty-state">Could not load: ${escHtml(e.message)}</div>`;
+      if (offset === 0) draw.failed();
     }
   };
   more.onclick = load;
@@ -78,22 +76,9 @@ async function drawList(url) {
 }
 
 export function startPeople(show) {
-  route(/^\/people$/, (m, url) => { show('tab-people', 'people'); return drawList(url); });
-  route(/^\/people\/(me|\d+)$/, async ([, id], url) => {
+  route(/^\/people$/, (m, url, draw) => { show('tab-people', 'people'); return drawList(url, draw); });
+  route(/^\/people\/(me|\d+)$/, ([, id], url, draw) => {
     show('item-view', 'people');
-    const container = document.getElementById('item-view-content');
-    const mine = ++personDraws;
-    const drawn = await drawPerson(id, container, url);
-    // Only the latest draw says whether the page failed; an older one finishing late is ignored
-    if (mine === personDraws) failedPerson = drawn && drawn.failed ? `/people/${id}` : null;
-    return drawn;
+    return drawPerson(id, document.getElementById('item-view-content'), url, draw);
   });
-}
-
-// Whether the People page at this address failed to load, so reconnect should draw it
-// again; one that loaded is left as it is, with anything typed on it. Design choice
-// (r3.1 on #457, 2 Dec 2026): a person page whose items failed is drawn again whole,
-// so a byline edit in progress on it is lost
-export function peopleFailed(path) {
-  return path === '/people' ? shown === null : path === failedPerson;
 }

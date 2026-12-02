@@ -4,6 +4,7 @@
 // See docs/ux-object-model-design.md, ORCA round 4.
 
 import { api } from '../../api.js';
+import { redraw } from '../../router.js';
 import { escHtml } from '../../util.js';
 import { renderCard } from '../item/card.js';
 import { attachPickerReset, attachPickerSuggest, attachPickerGetId } from '../item/picker.js';
@@ -71,20 +72,11 @@ function collectionCard(link) {
   return a;
 }
 
-// The latest draw: an earlier one that finishes after it is dropped
-let drawing = 0;
-
-// `redraw`: after a change, the old page stays until the new one is ready, so the
-// scroll position is kept. Design choice (D1, 2 Dec 2026): a redraw rebuilds the page
-// from the server, so a half-done edit elsewhere on it (an open Revise, the item
-// search) is dropped. The page holds no screen state beyond History's open state;
-// keeping edits would need more, as the collection page also does without.
-export async function drawIntention(id, container, { toast, redraw = false }) {
+// Drawn as router.js says ("How a page redraws"). After a change, the whole page is
+// built again from the server; only History's open state is kept (D1 on #451).
+export async function drawIntention(id, container, { toast, draw }) {
   const here = `/intentions/${id}`;
-  // A redraw after a change may come once you've gone elsewhere: leave that page be
-  if (location.pathname !== here) return;
-  const mine = ++drawing;
-  if (!redraw) container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+  if (!draw.again) container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
   let o, landmarks, items, history;
   try {
     [o, landmarks, items, history] = await Promise.all([
@@ -94,15 +86,14 @@ export async function drawIntention(id, container, { toast, redraw = false }) {
       api(`/api/intentions/${id}/history`),
     ]);
   } catch (e) {
-    if (mine !== drawing) return;
-    if (redraw) { toast('Could not reload: ' + e.message, 'error'); return; }
-    if (location.pathname === here) {
-      container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this intention: ${escHtml(e.message)}</div>`;
-    }
+    if (!draw.current()) return;
+    if (draw.again) { toast('Could not reload: ' + e.message, 'error'); return; }
+    container.innerHTML = `<div class="empty-state" style="padding:2rem">Could not load this intention: ${escHtml(e.message)}</div>`;
+    draw.failed();
     return;
   }
-  if (mine !== drawing || location.pathname !== here) return;
-  const again = () => drawIntention(id, container, { toast, redraw: true });
+  if (!draw.current()) return;
+  const again = () => redraw(here);
   const change = async (path, init, done) => {
     try {
       await api(path, init);
@@ -114,7 +105,7 @@ export async function drawIntention(id, container, { toast, redraw = false }) {
   };
 
   const collections = o.links.filter(l => l.collection_id !== null);
-  const historyOpen = redraw && !!container.querySelector('.intention-history-section[open]');
+  const historyOpen = draw.again && !!container.querySelector('.intention-history-section[open]');
   container.innerHTML = `
     <div class="item-view-title"><span class="kind-icon" aria-hidden="true">◎</span> <span id="intention-statement">${escHtml(o.statement)}</span></div>
     <div class="item-view-meta">Intention · version ${o.version}

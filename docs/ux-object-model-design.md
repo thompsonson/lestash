@@ -37,6 +37,7 @@ Any new or changed screen goes through six steps; steps 2 and 5 are where you se
 - **Screenshots:** take them with Playwright, at the same two widths.
 - **Review pages stay private:** they may show your own data, so they never go into this repository.
 - **Redraws:** something you didn't do, such as a reconnect, must not redraw a page or lose an edit in progress. After your own change, a page may redraw from the server, even if that drops a half-done edit elsewhere on it.
+- **How pages keep that rule:** through the router, as "How a page redraws" at the top of `app/src/js/router.js` says (#459). `scripts/check_redraws.py` checks it on every page.
 - **A change of plan:** when review rounds change a screen, the review page shows the new screenshots before the merge ask.
 - **Why:** #451 went from the ORCA round straight to code, so its review page was the first time the screens were seen.
 

@@ -480,19 +480,20 @@ async function drawDay(day, url) {
   }
 }
 
-export function startTimeline(markTab) {
+// `refresh`: what reconnect does here, since a day's entries change while you are away
+export function startTimeline(markTab, refresh) {
   route(/^\/$/, (m, url) => {
     // The Feed's old filters (?source=, ?tag=, ?own=) mean nothing here
     if (['source', 'tag', 'own'].some(k => url.searchParams.has(k))) return navigate('/', { replace: true });
     markTab();
     return drawDay(new Date(), url);
-  });
+  }, { refresh });
   route(/^\/day\/(\d{4}-\d{2}-\d{2})$/, ([, d], url) => {
     const day = parseDay(d);
     if (!day) return navigate('/', { replace: true });
     markTab();
     return drawDay(day, url);
-  });
+  }, { refresh });
 }
 
 // For tests and Reconnect: draw the same day again

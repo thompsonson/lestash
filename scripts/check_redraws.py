@@ -303,6 +303,35 @@ def run(base: str, ids: dict) -> list[str]:
             "NEWER" in page.inner_text("#item-view-content .item-view-title"),
         )
 
+        # The Timeline refreshes on reconnect: a day's entries change while you are away
+        page.goto(base + "/")
+        settle(page)
+        fetched = []
+        page.on("request", lambda r: fetched.append(r.url) if "/api/timeline" in r.url else None)
+        reconnect(page)
+        c.check("/: reconnect fetches the day again", bool(fetched))
+
+        # After your own change, the page is drawn again in place: same scroll, History open
+        page.set_viewport_size({"width": 400, "height": 300})
+        page.goto(base + f"/intentions/{i}")
+        settle(page)
+        page.click("summary:has-text('History')")
+        scroller = "document.querySelector('main')"
+        page.evaluate(f"{scroller}.scrollTop = 120")
+        before = page.evaluate(f"{scroller}.scrollTop")
+        page.click(".intention-states button[data-state='faded']")
+        settle(page)
+        c.check(
+            "intention page: a change redraws in place, at the same scroll, History open",
+            "Faded" in page.inner_text(".intention-states button[aria-pressed='true']")
+            and before > 0
+            and page.evaluate(f"{scroller}.scrollTop") == before
+            and page.locator(".intention-history-section[open]").count() == 1,
+        )
+        page.click(".intention-states button[data-state='active']")
+        settle(page)
+        page.set_viewport_size({"width": 400, "height": 900})
+
         c.check("no page errors", not errors)
         for e in errors:
             print("   ", e)

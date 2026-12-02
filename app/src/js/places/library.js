@@ -125,8 +125,9 @@ async function drawShelf(url) {
   await load();
 }
 
-export function startLibrary(show) {
-  route(/^\/library$/, (m, url) => { show('tab-library', 'library'); return drawShelf(url); });
+// `refresh`: what reconnect does here, since shelves change while you are away
+export function startLibrary(show, refresh) {
+  route(/^\/library$/, (m, url) => { show('tab-library', 'library'); return drawShelf(url); }, { refresh });
 }
 
 // How many themes are suggested, asked each time the shelves are drawn: a keep,
