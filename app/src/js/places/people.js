@@ -46,11 +46,10 @@ async function drawList(url) {
     a.classList.toggle('on', on);
     a.setAttribute('aria-current', on ? 'page' : 'false');
   });
+  tab.querySelector('.people-search').q.value = q;
   const key = url.search;
-  // The same list is left as it is, a name typed but not yet searched included
   if (key === shown) return;
   shown = key;
-  tab.querySelector('.people-search').q.value = q;
   const list = tab.querySelector('.people-list');
   const more = tab.querySelector('.people-more');
   const count = tab.querySelector('.people-count');
