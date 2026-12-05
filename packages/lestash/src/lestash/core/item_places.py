@@ -175,6 +175,37 @@ def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path
     return path, row[0] or sha_file(path)
 
 
+def copy_stages(
+    conn: sqlite3.Connection, item_ids: list[int], place: str = KOBO
+) -> tuple[int, int]:
+    """Of these items, how many the next plug-in copies, and how many are copied and not
+    yet imported (#468).
+
+    Counted as ``to_copy`` decides, from the newest version: not on the device, not
+    taken off it, not a Kobo book, and holding a PDF. A copy made leaves the first count
+    at once and stays in the second until the device's book is linked to the item. A PDF
+    whose file is lost still counts as to copy, though the plug-in can't copy it.
+    """
+    pending = done = 0
+    for newest in {versions(conn, i)[0] for i in item_ids}:
+        if on_kobo(conn, newest) or taken_off(conn, newest, place):
+            continue
+        if conn.execute(
+            "SELECT 1 FROM item_places WHERE item_id = ? AND place = ? AND copied_at IS NOT NULL",
+            (newest, place),
+        ).fetchone():
+            done += 1
+            continue
+        if conn.execute(
+            "SELECT 1 FROM items i WHERE i.id = ? AND i.source_type != ? AND EXISTS ("
+            " SELECT 1 FROM item_media m WHERE m.item_id = i.id"
+            " AND m.media_type IN (?, ?) AND m.superseded_at IS NULL)",
+            (newest, KOBO, *PDF_MEDIA),
+        ).fetchone():
+            pending += 1
+    return pending, done
+
+
 def to_copy(
     conn: sqlite3.Connection, config: Config, place: str = KOBO
 ) -> tuple[list[Wanted], list[str]]:

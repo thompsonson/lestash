@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from lestash.core.collections import KOBO, add_item, kobo_books, set_shown
+from lestash.core.collections import KOBO, add_item, kobo_books, kobo_status, set_shown
 from lestash.core.database import get_connection
 from lestash.core.item_places import item_place, set_wanted
 from lestash.core.pdfs import add_pdf, link_revision
@@ -287,3 +287,25 @@ def test_sending_twice_keeps_the_copy_record(device, test_db, paper) -> None:
     _cli("send", str(paper))  # already asked for: nothing forgotten
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).copied_at
+
+
+def test_a_collection_counts_its_pdfs_to_copy_then_copied_then_on_the_kobo(device, test_db) -> None:
+    item = _pdf(test_db, b"%PDF-1.4 sagas", "Sagas.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Saga reading set')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+
+    def status():
+        with get_connection(test_db) as conn:
+            st = kobo_status(conn, cid)
+        assert st is not None
+        return st.on_kobo, st.to_copy, st.copied, st.text()
+
+    assert status() == (0, 1, 0, "0 on the Kobo · 1 to copy at the next plug-in")
+    _copy(device)  # 0 to copy as soon as the copy is made (#468)
+    assert status() == (0, 0, 1, "0 on the Kobo · 1 copied, imported when you eject")
+    _import(device, test_db, 1)  # linked: it now counts on the Kobo once the list is written
+    assert status()[1:3] == (0, 0)

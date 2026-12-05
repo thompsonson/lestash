@@ -27,9 +27,10 @@ def _kobo(conn: sqlite3.Connection, collection_id: int) -> CollectionKobo | None
         return None
     return CollectionKobo(
         shown=st.shown,
-        on=st.on,
-        waiting=st.waiting,
-        missing=st.missing,
+        on_kobo=st.on_kobo,
+        list_changes=st.list_changes,
+        to_copy=st.to_copy,
+        copied=st.copied,
         status=st.text(),
         last_written=st.last_written,
         error=st.error,

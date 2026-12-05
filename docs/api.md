@@ -417,14 +417,17 @@ List all collections.
 `kobo` is null for a collection never shown on the Kobo. Otherwise (#315):
 
 ```json
-{ "shown": true, "on": 19, "waiting": 2, "missing": 2,
-  "status": "19 on the Kobo · 2 waiting · 2 not on the Kobo",
+{ "shown": true, "on_kobo": 19, "list_changes": 2, "to_copy": 3, "copied": 0,
+  "status": "19 on the Kobo · 2 to change on the Kobo's list · 3 to copy at the next plug-in",
   "last_written": "2026-11-14T13:00:00Z", "error": null }
 ```
 
-- `on`: books written to the Kobo and still in the collection.
-- `waiting`: books to add or remove at the next plug-in.
-- `missing`: items with no copy on the Kobo. A Kobo book counts as itself; another item through a confirmed `alternate_of` link to one.
+A PDF in a collection shown on the Kobo goes through three stages (#468): to copy, copied (the Kobo imports it when ejected), then on the Kobo once the next plug-in links its book to the item. Items with no PDF, such as videos, are never copied and are in no count.
+
+- `on_kobo`: books on the Kobo's list for the collection, and still in it.
+- `list_changes`: books to add to or take off that list at the next plug-in. For a collection switched off, the books to take off.
+- `to_copy`: PDFs the next plug-in copies. It is 0 as soon as each copy is made.
+- `copied`: PDFs copied and not yet imported: eject the Kobo, and the next plug-in puts them on the list.
 - `error`: why the last write left this collection out, such as a collection of the same name made on the Kobo.
 
 ---

@@ -91,7 +91,7 @@ def test_a_collection_switched_on_is_written_with_its_books(device, kobo, test_d
     assert ("Formal Stuff", DRIVE_PDF, "false") in got["content"]
     with get_connection(test_db) as conn:
         st = kobo_status(conn, cid)
-        assert st and (st.on, st.waiting) == (2, 0) and st.last_written
+        assert st and (st.on_kobo, st.list_changes) == (2, 0) and st.last_written
         log = conn.execute(
             "SELECT status, items_added FROM sync_log WHERE source_type = 'kobo-collections'"
         ).fetchall()
@@ -213,7 +213,8 @@ def test_status_and_switch_commands(device, kobo, test_db) -> None:
     assert "No collection is shown" in runner.invoke(app, ["collections"]).output
     shown = runner.invoke(app, ["show", "0 Intro"])
     assert shown.exit_code == 0, shown.output
-    assert "0 Intro: on; 0 on the Kobo · 2 waiting" in runner.invoke(app, ["collections"]).output
+    listed = runner.invoke(app, ["collections"]).output
+    assert "0 Intro: on; 0 on the Kobo · 2 to change on the Kobo's list" in listed
     assert runner.invoke(app, ["show", "missing"]).exit_code == 1
 
 
@@ -258,7 +259,7 @@ def test_a_shelf_it_lost_track_of_is_still_its_own(device, kobo, test_db) -> Non
     assert "made there" not in result.output
     with get_connection(test_db) as conn:
         st = kobo_status(conn, cid)
-    assert st and not st.error and st.on == 2
+    assert st and not st.error and st.on_kobo == 2
 
 
 def test_a_shelf_it_lost_track_of_can_still_be_taken_off(device, kobo, test_db) -> None:
