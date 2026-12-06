@@ -230,6 +230,8 @@ class PlugIns(RuleBasedStateMachine):
             copies = self._copies_of(paper)
             # R-1.4: a paper asked for, with a PDF, is on the Kobo
             assert len(copies) == 1, (paper.item, sorted(copies))
+            with get_connection(self.config) as conn:
+                assert on_kobo(conn, paper.item)  # r5.1: it reads as on the Kobo
             # R-2.2: every annotated state reaches its paper: the copy's bytes are current
             assert self._current(paper) == next(iter(copies.values()))
 

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from lestash.core.collections import KOBO, add_item, kobo_books, set_shown
 from lestash.core.database import get_connection
-from lestash.core.item_places import item_place, set_wanted
+from lestash.core.item_places import item_place, on_kobo, set_wanted
 from lestash.core.pdfs import add_pdf, link_revision
 from lestash.core.sync import SyncStore
 from lestash_kobo import KoboSource
@@ -229,6 +229,23 @@ def test_a_request_before_the_removal_is_seen_returns_the_pdf(device, test_db, p
     _import(device, test_db, 2)
     assert _copy(device).exit_code == 0
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
+
+
+def test_a_pdf_returned_unchanged_to_its_old_path_reads_as_on_the_kobo(
+    device, test_db, paper
+) -> None:
+    """r5.1: the same bytes back at the same path leave the book no new version."""
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _import(device, test_db, 2)
+    _cli("send", str(paper))
+    _copy(device)
+    _import(device, test_db, 3)
+    with get_connection(test_db) as conn:
+        assert on_kobo(conn, paper)
+        assert item_place(conn, paper).text() == "On the Kobo"
+    assert "Nothing to copy" in _copy(device).output
 
 
 def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(

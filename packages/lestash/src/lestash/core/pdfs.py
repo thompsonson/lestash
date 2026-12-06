@@ -224,7 +224,8 @@ def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
     hasn't seen leave, seen there since the copy was made: that item's copy, whatever
     was drawn on it before LeStash first saw it (#471, R-1.3, R-2.2). LeStash never
     overwrites a file, so the path was free when it copied there; a path used again
-    after a copy was taken off is the new copy's."""
+    after a copy was taken off is the new copy's. A book there whose newest bytes are the
+    copied ones is that copy too, even if seen before the copy was made."""
     return [
         (r[0], r[1], r[2])
         for r in conn.execute(
@@ -234,9 +235,14 @@ def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
               AND json_extract(b.metadata, '$.device_path') = p.path
             WHERE p.place = 'kobo' AND p.path IS NOT NULL AND p.copied_at IS NOT NULL
               AND p.removed_at IS NULL AND b.id != p.item_id
-              AND EXISTS (SELECT 1 FROM item_media m
-                          WHERE m.item_id = b.id AND m.media_type = 'pdf'
-                            AND datetime(m.created_at) >= datetime(p.copied_at))
+              AND (EXISTS (SELECT 1 FROM item_media m
+                           WHERE m.item_id = b.id AND m.media_type = 'pdf'
+                             AND datetime(m.created_at) >= datetime(p.copied_at))
+                   -- or it holds the copied bytes: a copy put back unchanged at its old
+                   -- path adds the book no new version (#473, review r5.1)
+                   OR (SELECT m.sha256 FROM item_media m
+                       WHERE m.item_id = b.id AND m.media_type = 'pdf'
+                       ORDER BY datetime(m.created_at) DESC, m.id DESC LIMIT 1) = p.sha256)
             ORDER BY b.id
             """
         )
