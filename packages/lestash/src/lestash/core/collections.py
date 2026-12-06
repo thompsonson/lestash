@@ -14,6 +14,10 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from lestash.core.config import Config
 
 KOBO = "kobo"
 
@@ -157,7 +161,7 @@ class PlaceStatus:
         return " · ".join(parts)
 
 
-def kobo_status(conn: sqlite3.Connection, collection_id: int) -> PlaceStatus | None:
+def kobo_status(conn: sqlite3.Connection, collection_id: int, config: Config) -> PlaceStatus | None:
     """A collection's Kobo status, or None if it was never switched on."""
     row = conn.execute(
         "SELECT shown, written, last_written, last_error FROM collection_places"
@@ -179,7 +183,7 @@ def kobo_status(conn: sqlite3.Connection, collection_id: int) -> PlaceStatus | N
                 "SELECT item_id FROM collection_items WHERE collection_id = ?", (collection_id,)
             )
         ]
-        to_copy, copied = copy_stages(conn, members, KOBO)
+        to_copy, copied = copy_stages(conn, config, members, KOBO)
     return PlaceStatus(
         shown=bool(row[0]),
         on_kobo=len(held & written),

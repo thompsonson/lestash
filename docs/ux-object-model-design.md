@@ -560,7 +560,7 @@ You manage collections in LeStash; the Kobo is a reader that shows the ones you 
 - **Attributes:** on a Collection, on the Kobo or not; status ("19 on the Kobo · 2 to change on the Kobo's list · 3 to copy at the next plug-in"; the three stages of a PDF, #468); last written. Its card shows an "On Kobo" badge.
 - **Direction:** LeStash writes collections at each plug-in, after the snapshot. Collections made on the Kobo are never read or changed. From the Kobo come highlights, typed notes, dog-ears and pen marks (as now), pen notes on PDFs (#200), notebooks (#202) and reading activity (#201).
 - **Reading order (#317):** a Collection's items have a place in a reading order, shown on its page with a way to move each. The Kobo keeps no order inside a collection, so it shows only in LeStash; numbered names ("0 Introducing ontology") order the collections themselves on the Kobo.
-- **Built (first version):** the switch, status line, badge and plug-in write. Linking Kobo books to their arXiv or Drive copies is not yet automatic: a collection holding only those shows them as "not on the Kobo" until an `alternate_of` link exists.
+- **Built (first version):** the switch, status line, badge and plug-in write. A PDF the plug-in copies is linked to its item at the plug-in after the Kobo imports it (#338); until then the status counts it as to copy or copied (#468). An item with no PDF, such as a video, is in no count.
 
 ## Import reminders (22 Nov 2026, #403)
 

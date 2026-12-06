@@ -31,6 +31,12 @@ def conn() -> Iterator[sqlite3.Connection]:
             yield c
 
 
+def _config(conn: sqlite3.Connection) -> Config:
+    """The test database's config, for the PDF files a status looks for."""
+    (path,) = [r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"]
+    return Config(general=GeneralConfig(database_path=path))
+
+
 def _item(conn: sqlite3.Connection, source_type: str, source_id: str, **meta) -> int:
     cur = conn.execute(
         "INSERT INTO items (source_type, source_id, title, content, metadata)"
@@ -103,13 +109,13 @@ def test_kobo_books_are_kobo_items_or_their_alternates(conn) -> None:
 
 def test_status_counts_what_is_on_the_kobo_and_its_list_changes(conn) -> None:
     c = _collection(conn)
-    assert kobo_status(conn, c) is None
+    assert kobo_status(conn, c, _config(conn)) is None
     a, b = (_item(conn, "kobo", f"file:///mnt/onboard/{n}.pdf") for n in "ab")
     other = _item(conn, "youtube", "video:1")
     for i in (a, b, other):
         add_item(conn, c, i)
     set_shown(conn, c, KOBO, True)
-    st = kobo_status(conn, c)
+    st = kobo_status(conn, c, _config(conn))
     assert st and (st.on_kobo, st.list_changes, st.to_copy) == (0, 2, 0)  # the video never goes
     (shelf,) = kobo_shelves(conn)
     record_written(
@@ -120,11 +126,11 @@ def test_status_counts_what_is_on_the_kobo_and_its_list_changes(conn) -> None:
         written=["file:///mnt/onboard/a.pdf", "file:///mnt/onboard/b.pdf"],
         when="2026-11-14T13:00:00Z",
     )
-    st = kobo_status(conn, c)
+    st = kobo_status(conn, c, _config(conn))
     assert st and (st.on_kobo, st.list_changes, st.to_copy) == (2, 0, 0)
     assert st.text() == "2 on the Kobo"
     set_shown(conn, c, KOBO, False)
-    st = kobo_status(conn, c)
+    st = kobo_status(conn, c, _config(conn))
     assert st and not st.shown and st.list_changes == 2  # two to take off
     assert st.text() == "0 on the Kobo · 2 to change on the Kobo's list"
 

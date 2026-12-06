@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from lestash.core.collections import KOBO, ORDER_SQL, add_item, kobo_status, move_item, set_shown
 from lestash.models.item import Item
 
-from lestash_server.deps import get_db
+from lestash_server.deps import get_config, get_db
 from lestash_server.enrich import enrich_item
 from lestash_server.models import (
     CollectionCreate,
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/collections", tags=["collections"])
 
 
 def _kobo(conn: sqlite3.Connection, collection_id: int) -> CollectionKobo | None:
-    st = kobo_status(conn, collection_id)
+    st = kobo_status(conn, collection_id, get_config())
     if st is None:
         return None
     return CollectionKobo(

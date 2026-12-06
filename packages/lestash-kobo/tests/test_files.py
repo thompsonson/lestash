@@ -300,7 +300,7 @@ def test_a_collection_counts_its_pdfs_to_copy_then_copied_then_on_the_kobo(devic
 
     def status():
         with get_connection(test_db) as conn:
-            st = kobo_status(conn, cid)
+            st = kobo_status(conn, cid, test_db)
         assert st is not None
         return st.on_kobo, st.to_copy, st.copied, st.text()
 
@@ -309,3 +309,21 @@ def test_a_collection_counts_its_pdfs_to_copy_then_copied_then_on_the_kobo(devic
     assert status() == (0, 0, 1, "0 on the Kobo · 1 copied, imported when you eject")
     _import(device, test_db, 1)  # linked: it now counts on the Kobo once the list is written
     assert status()[1:3] == (0, 0)
+
+
+def test_a_pdf_whose_file_is_lost_is_not_counted_to_copy(device, test_db) -> None:
+    """The plug-in can't copy it, so the count would never go down (#468 review r1.1)."""
+    from lestash.core.item_places import pdf_of
+
+    item = _pdf(test_db, b"%PDF-1.4 lost", "Lost.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Lost')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+        found = pdf_of(conn, test_db, item)
+        assert found is not None
+        found[0].unlink()
+        st = kobo_status(conn, cid, test_db)
+    assert st is not None and (st.to_copy, st.copied) == (0, 0)

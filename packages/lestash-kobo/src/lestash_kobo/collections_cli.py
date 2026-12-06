@@ -56,7 +56,8 @@ def add_collection_commands(app: typer.Typer, store_for: Callable[[Config], Kobo
     @app.command("collections")
     def collections_cmd() -> None:
         """Each collection shown on the Kobo, and how far the Kobo is from it."""
-        with get_connection(Config.load()) as conn:
+        config = Config.load()
+        with get_connection(config) as conn:
             rows = conn.execute(
                 "SELECT c.id, c.name FROM collection_places p JOIN collections c"
                 " ON c.id = p.collection_id WHERE p.place = ? ORDER BY c.name",
@@ -66,7 +67,7 @@ def add_collection_commands(app: typer.Typer, store_for: Callable[[Config], Kobo
                 console.print("No collection is shown on the Kobo. Use `lestash kobo show NAME`.")
                 return
             for cid, name in rows:
-                st = kobo_status(conn, cid)
+                st = kobo_status(conn, cid, config)
                 assert st is not None
                 state = "on" if st.shown else "off (removed at the next plug-in)"
                 when = f", last written {st.last_written}" if st.last_written else ""

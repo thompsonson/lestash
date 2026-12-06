@@ -90,7 +90,7 @@ def test_a_collection_switched_on_is_written_with_its_books(device, kobo, test_d
     assert got["shelves"]["Formal Stuff"] == ("kobo-made-1", "false", "UserTag")
     assert ("Formal Stuff", DRIVE_PDF, "false") in got["content"]
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
         assert st and (st.on_kobo, st.list_changes) == (2, 0) and st.last_written
         log = conn.execute(
             "SELECT status, items_added FROM sync_log WHERE source_type = 'kobo-collections'"
@@ -150,7 +150,7 @@ def test_a_kobo_collection_with_the_same_name_is_left_alone(device, kobo, test_d
     assert "made there" in result.output
     assert _sha(device / DB) == before
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
         assert st and st.error and "made there" in st.error
 
 
@@ -192,7 +192,7 @@ def test_a_failed_write_puts_the_snapshot_back(device, kobo, test_db, monkeypatc
     assert _sha(device / DB) == before
     assert "Formal Stuff" in _shelves(device)["shelves"]
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
     assert st and st.error == "disk I/O error"
 
 
@@ -235,7 +235,7 @@ def test_a_failed_mount_is_logged_not_a_traceback(device, kobo, test_db, monkeyp
     assert result.exit_code == 1, result.output
     assert "Nothing written: could not mount" in result.output
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
         (status,) = conn.execute(
             "SELECT status FROM sync_log WHERE source_type = 'kobo-collections'"
         ).fetchone()
@@ -258,7 +258,7 @@ def test_a_shelf_it_lost_track_of_is_still_its_own(device, kobo, test_db) -> Non
     assert result.exit_code == 0, result.output
     assert "made there" not in result.output
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
     assert st and not st.error and st.on_kobo == 2
 
 
@@ -330,7 +330,7 @@ def test_a_book_the_database_does_not_list_stops_the_write(device, kobo, test_db
     assert _sha(device / DB) == before
     assert _status(test_db) == "failed"
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
     assert st and st.error and "Research/new.pdf is on the Kobo but not in its database" in st.error
 
 
@@ -350,7 +350,7 @@ def test_a_book_changed_after_the_last_reading_stops_the_write(device, kobo, tes
     assert result.exit_code == 1, result.output
     assert _sha(device / DB) == before
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
     assert st and st.error and "Judge.pdf changed on the Kobo at 2026-11-14T12:20:00Z" in st.error
 
 
@@ -440,7 +440,7 @@ def test_a_damaged_snapshot_is_reported_not_written(device, kobo, test_db) -> No
     assert _sha(device / DB) == before
     assert _status(test_db) == "failed"
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
     assert st and st.error and "is damaged" in st.error
 
 
@@ -453,7 +453,7 @@ def test_a_damaged_snapshot_in_a_dry_run_records_nothing(device, kobo, test_db) 
     assert result.exit_code == 1, result.output
     assert "is damaged" in result.output
     with get_connection(test_db) as conn:
-        st = kobo_status(conn, cid)
+        st = kobo_status(conn, cid, test_db)
         logged = conn.execute(
             "SELECT COUNT(*) FROM sync_log WHERE source_type = 'kobo-collections'"
         ).fetchone()[0]
