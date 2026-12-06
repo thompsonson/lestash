@@ -248,24 +248,6 @@ def test_a_pdf_returned_unchanged_to_its_old_path_reads_as_on_the_kobo(
     assert "Nothing to copy" in _copy(device).output
 
 
-def test_unsending_withdraws_a_request_not_yet_acted_on(device, test_db, paper) -> None:
-    """r6.1: a withdrawn request doesn't return the PDF, even via a shown collection."""
-    with get_connection(test_db) as conn:
-        cid = conn.execute("INSERT INTO collections (name) VALUES ('Learning')").lastrowid
-        add_item(conn, cid, paper)
-        set_shown(conn, cid, KOBO, True)
-        conn.commit()
-    _copy(device)
-    _import(device, test_db, 1)
-    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
-    _cli("send", str(paper))
-    _cli("unsend", str(paper))
-    _import(device, test_db, 2)
-    assert "Nothing to copy" in _copy(device).output
-    with get_connection(test_db) as conn:
-        assert item_place(conn, paper).text().startswith("Taken off the Kobo")
-
-
 def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(
     device, test_db, paper
 ) -> None:

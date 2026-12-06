@@ -52,12 +52,12 @@ def set_wanted(conn: sqlite3.Connection, item_id: int, place: str, wanted: bool)
         " ON CONFLICT (item_id, place) DO UPDATE SET wanted = excluded.wanted",
         (item_id, place, int(wanted)),
     )
-    # Not asking any more withdraws a request no plug-in has acted on (#473, r6.1)
-    conn.execute(
-        "INSERT INTO item_places (item_id, place, requested) VALUES (?, ?, ?)"
-        " ON CONFLICT (item_id, place) DO UPDATE SET requested = excluded.requested",
-        (versions(conn, item_id)[0], place, int(wanted)),
-    )
+    if wanted:
+        conn.execute(
+            "INSERT INTO item_places (item_id, place, requested) VALUES (?, ?, 1)"
+            " ON CONFLICT (item_id, place) DO UPDATE SET requested = 1",
+            (versions(conn, item_id)[0], place),
+        )
 
 
 def requested(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool:
