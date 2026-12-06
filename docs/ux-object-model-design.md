@@ -861,7 +861,8 @@ Tasks, on the phone then the desktop:
 5. Open a paper's current PDF, then its clean original.
 6. Find all your papers by one author.
 
-### Decisions needed before mock-ups
+### Decided before mock-ups
 
-- Authors as People, or as names in the paper's details: see
+- Authors are People, linked in order; a change to them is in the paper's history. The
+  owner, 6 Dec 2026: "Authors let's create people." See
   [Papers mechanism, Details](behaviours/papers-mechanism.md#details).

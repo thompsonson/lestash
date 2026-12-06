@@ -75,6 +75,7 @@ link, identifier, details, version, copy.
     we version it as well. Add that as part of the actual item to be versioned."
   - "we should have the ability to add a DOI if available but that is not the LeStash ID
     for a paper."
+  - On authors: "Authors let's create people."
   - "We'll look later if we want to do some form of intelligent parsing. The first
     iteration should just take whatever's in the metadata of the shared file."
 - **Mechanism lives in:** [mechanism, Details](papers-mechanism.md#details).
@@ -96,9 +97,8 @@ link, identifier, details, version, copy.
     among its external links.
   - R-3.8 (invariant): A paper needs no identifier; one without is a paper all the same.
   - R-3.9 (invariant): The principal author is the first author.
-- **Open:**
-  - Are a paper's authors People, as an arXiv paper's are today, or names kept in its
-    details? People links are not versioned by the item's history (see the mechanism).
+  - R-3.10 (invariant): A paper's authors are People, linked in order. Adding, removing or
+    reordering an author is a change to the paper's details, versioned like any other.
 - **Parked:**
   - Fetching details from a DOI, an arXiv id or a title search.
   - Reading details from the PDF's text, such as the title on its first page, a printed

@@ -103,3 +103,6 @@ Recorded here as the owner makes them, with the owner's words.
   arrived with, and the owner edits them. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
 - 6 Dec 2026, in session: the first iteration takes the PDF's own details as they are;
   reading the PDF's text is parked. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
+- 6 Dec 2026, in session, on authors: "Authors let's create people." Alternative A under
+  Details: authors are People in `item_agents`, and the item's history is extended to
+  version author links (R-3.10).
