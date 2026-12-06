@@ -775,3 +775,93 @@ The proposals above are built, for your walkthrough to try rather than to imagin
 
 Round 4 closes when the walkthrough has confirmed, changed or dropped each proposal above.
 The confirmed changes become build issues, as the next waypoints in #268.
+
+## ORCA round 5: papers (6 Dec 2026)
+
+Round 5 takes the paper through the ORCA steps: getting a paper in, its details extracted,
+and the owner editing them. The behaviours are [Papers](behaviours/papers.md); this round
+only decides how they show. Terms are in the [glossary](glossary.md).
+Everything below is **proposed** until your walkthrough confirms or changes it.
+Counts are from the live database on 6 Dec 2026, read-only: 67 arXiv papers, 61 of them
+with authors as People.
+
+### What the walk found
+
+Read from the app's code and the live data, not yet walked on a phone:
+
+| # | Finding | Heuristic |
+|---|---|---|
+| P1 | A PDF paper added from a folder or shared is a Document. Library › Papers lists arXiv items only. | Match with the real world |
+| P2 | Nothing marks an item as a paper. | User control and freedom |
+| P3 | The edit form changes the title and the text only: no authors, year, identifiers or links. | Flexibility |
+| P4 | Sharing a PDF offers "save as new" or "put under an item": no way to say it's a paper. | Recognition over recall |
+| P5 | A PDF item's page has no link to open its PDF (#469). | Visibility of system status |
+| P6 | Gray's PDF calls itself "Microsoft Word - TheTransactionConcept.doc", by "gray", which is what the Kobo shows. | Match with the real world |
+| P7 | An arXiv paper's authors are People; a PDF paper has none, and an item's `author` text is empty. | Consistency |
+| P8 | History versions the title, author, link, text and metadata, but not People links. | — |
+
+### 1. Objects
+
+- **No new object.** A paper is an Item of kind Paper, as a book or a video is. Marking it
+  changes its kind, so its card face and its page's extra section.
+- **External link is not an object:** it leads out of LeStash, so it is an attribute of
+  the paper.
+- **Identifier is not an object:** an attribute, shown with the external links.
+
+### 2. Relationships, both ends
+
+| Relationship | From the paper | From the other end | Now |
+|---|---|---|---|
+| Paper made by Person (author, in order) | "Authors": names in order, the first marked principal | person page: Papers, as author | arXiv only |
+| Paper has File (PDF versions) | "PDF": open the current one; versions listed, the first "clean original" | — | file held, no link (#469) |
+| Paper was annotated (Activity) | in its Activity section | Timeline: "annotated · *paper* · PDF version N" | on the Kobo book |
+| Paper in Collection | "In collections" | collection page, as now | as now |
+| Paper copied to the Kobo | "On the Kobo" line, from its copy record | — | collection status only |
+
+### 3. Actions
+
+| Action | Where | Now |
+|---|---|---|
+| Mark as a paper | item page, More; the share screen for a PDF or a link | ✗ |
+| Unmark | paper page, More | ✗ |
+| Edit details: title, authors in order, year, identifiers, external links | paper page, Edit; one form | title only |
+| Add an external link, or a DOI | paper page, in the links list | ✗ |
+| Extract details again | paper page, More; asks before replacing what you typed | ✗ |
+| Open the current PDF | paper page, first action | ✗ (#469) |
+| See PDF versions | paper page, PDF section | ✗ |
+| See history of details | paper page, History, as for any item | ✓ |
+
+### 4. Attributes and ranking
+
+- **Card leads with:** the title; then "Principal author et al. · year"; then "Annotated"
+  when the current PDF is annotated, and "On the Kobo" when a copy is there.
+- **Page leads with:** title, authors, year; the Open PDF action; external links and
+  identifiers; then PDF versions, collections, activity, and history last.
+- **Library › Papers:** every paper, most recently annotated or added first.
+- **A missing detail** shows as an empty field to fill, "Add authors", never as a blank.
+
+### 5. Object guide
+
+| Object | Say | Don't say |
+|---|---|---|
+| Paper | Paper | article, document, publication |
+| Mark as a paper | Mark as a paper | convert, change type |
+| External link | Link, under "Links" | source, published link |
+| Principal author | first author, shown first | lead, main author |
+| PDF version | Version N; "clean original" for the first | revision, copy |
+| Annotated | Annotated | marked up, edited |
+
+### 6. Your think-aloud walkthrough
+
+Tasks, on the phone then the desktop:
+1. Share a PDF of a paper from the phone and mark it as a paper as you save it.
+2. Find "Sagas" and mark it as a paper.
+3. Correct Gray's title and principal author, then find the old values.
+4. Add a DOI to Sagas.
+5. Open a paper's current PDF, then its clean original.
+6. Find all your papers by one author.
+
+### Decisions needed before mock-ups
+
+- Authors as People, or as names in the paper's details: see
+  [Papers mechanism, Details](behaviours/papers-mechanism.md#details).

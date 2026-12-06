@@ -57,38 +57,47 @@ link, identifier, details, version, copy.
   - R-2.4 (example): The owner can unmark a paper, though it is not expected. The owner,
     6 Dec 2026: "technically you could unmark a paper, but I don't think you'd want to."
 
-### B-3 — A paper's details are fetched when possible, typed otherwise
+### B-3 — A paper's details are extracted, and the owner edits them
 
-- **Observed behaviour:** when a paper has an identifier, LeStash fills its details from
-  it. When it has none, or the fetch finds nothing, the owner types them. The owner can
-  edit the details either way. The details are part of the item and versioned with it:
-  the latest update wins, whoever made it, and every earlier one stays in the history.
-- **Done when:** the paper's page shows its title, authors, principal author and published
-  link, and lets the owner edit each.
+- **Observed behaviour:** when an item becomes a paper, LeStash fills what details it can
+  from what the paper arrived with: the arXiv import, or the PDF itself. The owner edits
+  any detail on the paper's page. LeStash fetches nothing from elsewhere. The details are
+  part of the item and versioned with it: the latest update wins, whoever made it, and
+  every earlier one stays in the history.
+- **Done when:** the paper's page shows its title, authors in order, year, identifiers and
+  external links, and lets the owner edit each.
 - **Settled in:** the owner, 6 Dec 2026, in session:
-  - "have automated metadata if possible. You know, it might be that it isn't possible and
-    I have to manually add it. That's fine."
+  - "We won't have DOI fetch at the moment, which is just about getting a paper entity in.
+    Extracting metadata and enabling editing of said metadata."
+  - "it might be that it isn't possible and I have to manually add it. That's fine."
   - "You should be able to edit the details, definitely. I'd say whoever updates wins, but
     we version it as well. Add that as part of the actual item to be versioned."
+  - "we should have the ability to add a DOI if available but that is not the LeStash ID
+    for a paper."
 - **Mechanism lives in:** [mechanism, Details](papers-mechanism.md#details).
 - **Rules:**
-  - R-3.1 (example): The owner marks Garcia-Molina & Salem 1987 as a paper and gives its
-    DOI. LeStash fills the title "Sagas", the authors, and the DOI link.
-  - R-3.2 (example): The owner marks Gray 1981 as a paper; no identifier is found. The owner
-    types the title "The Transaction Concept: Virtues and Limitations" and the principal
+  - R-3.1 (example): The owner marks "Sagas" as a paper. LeStash fills the title and the
+    authors it can read from the PDF, and any DOI or arXiv id printed on its first page.
+  - R-3.2 (example, negative): The owner marks Gray 1981 as a paper. Its PDF's own title is
+    "Microsoft Word - TheTransactionConcept.doc"; LeStash doesn't take that as the title.
+    The owner types "The Transaction Concept: Virtues and Limitations" and the principal
     author "Jim Gray".
-  - R-3.3 (example, negative): The fetch fails. The paper is still a paper, with the details
-    it had.
-  - R-3.4 (invariant): Every change to a paper's details, by the owner or by a fetch, is a
+  - R-3.3 (example, negative): LeStash finds nothing in the PDF. The item is a paper all the
+    same, with the details it had.
+  - R-3.4 (invariant): Every change to a paper's details, by the owner or by LeStash, is a
     new version of the item; the latest is current.
-  - R-3.5 (example): The owner corrects the principal author, then a fetch changes it back.
-    The fetched value is current, and the owner's correction is in the history.
-  - R-3.6 (example): LeStash takes an identifier from the arXiv import, the shared link or
-    the PDF's first page or details. A title search only suggests one, for the owner to
-    confirm. The owner can add one, such as a DOI, at any time.
-  - R-3.7 (invariant): A paper needs no identifier; one without is a paper all the same.
-- **Settled further:** the owner, 6 Dec 2026, in session: "we should have the ability to
-  add a DOI if available but that is not the LeStash ID for a paper."
+  - R-3.5 (example): The owner corrects the principal author. The paper's history shows the
+    value before and after.
+  - R-3.6 (safety): Extraction runs when the item becomes a paper, and again only when the
+    owner asks. It never quietly replaces a detail the owner typed.
+  - R-3.7 (example): The owner adds a DOI to Sagas. The paper lists it, and its DOI link
+    among its external links.
+  - R-3.8 (invariant): A paper needs no identifier; one without is a paper all the same.
+  - R-3.9 (invariant): The principal author is the first author.
+- **Open:**
+  - Are a paper's authors People, as an arXiv paper's are today, or names kept in its
+    details? People links are not versioned by the item's history (see the mechanism).
+- **Parked:** fetching details from a DOI, an arXiv id or a title search.
 
 ### B-4 — A paper has many external links
 

@@ -28,18 +28,35 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
 
 ## Details
 
-- An item has `title`, `author` and `url`. arXiv items keep their authors in
-  `metadata.authors`.
-- `pdf add` fills none of them from the paper: Gray's copy on the Kobo shows the title
-  inside the PDF, "Microsoft Word - TheTransactionConcept.doc".
-- Nothing fetches details from a DOI.
+- An item has `title`, `author` and `url`. `pdf add` sets the title from the file name and
+  leaves `author` and `url` empty.
+- An arXiv paper's authors are People, linked in `item_agents` with role `author` and a
+  `position` (1 is first), origin `import:arxiv`: 61 papers on 6 Dec 2026. Its
+  `metadata.authors` holds the names as text too.
+- A PDF carries its own title and author in its document details, often wrong: Gray's
+  says "Microsoft Word - TheTransactionConcept.doc", by "gray". Its first page usually
+  shows the real title, the authors, and sometimes a DOI or arXiv id.
+- `item_history` saves the old title, author, `url`, content and metadata on each change.
+  It does not save `item_agents`, so a change to a People link is not versioned.
+- The app's edit form changes the title and the text only.
 
-### Alternatives
+### Alternatives for authors
 
-- **Fetch from the identifier:** arXiv's API for an arXiv id (already used by the arXiv
-  source); a DOI registry for a DOI. Which registry is to be chosen.
-- **Where the owner's edits live:** in the item's fields, with the item's history showing
-  each change.
+- **A. Authors are People** (`item_agents`), as for arXiv; the paper's page links to each.
+  - For: one model for every paper; an author's page lists their papers.
+  - Against: a change to the authors isn't in the item's history unless history is
+    extended to cover the links, which R-3.4 needs.
+- **B. Authors are names in the paper's metadata,** versioned with the item.
+  - For: R-3.4 holds with no change to history.
+  - Against: arXiv papers would hold authors two ways, and an author has no page.
+
+### Extraction, in order
+
+1. The arXiv import, for an arXiv paper: already done.
+2. The PDF's first page: the largest text near the top as the title, the lines under it as
+   authors, and any DOI or arXiv id printed on the page.
+3. The PDF's document details, only where they look real: not a file name or "Microsoft
+   Word - …".
 
 ## External links
 
@@ -71,14 +88,16 @@ Recorded here as the owner makes them, with the owner's words.
   many sources (superseded below: one source only). See [papers](papers.md).
 - 6 Dec 2026, in session: a paper can be unmarked, though it is not expected; details are
   versioned with the item, and the latest update wins. See [B-2](papers.md#b-2--the-owner-marks-an-item-as-a-paper)
-  and [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
+  and [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
 - 6 Dec 2026, in session: a paper has many external links, no single published one; a
   preprint and its published version are one paper. See [B-4](papers.md#b-4--a-paper-has-many-external-links).
 - 6 Dec 2026, in session: an identifier is an optional detail, taken from the import, the
   shared link or the PDF, suggested by a title search, or added by the owner; it is never
-  the paper's LeStash identity. See [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
+  the paper's LeStash identity. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them). The title search is parked with fetching.
 - 6 Dec 2026, in session, on how a paper is stored: "I do think that we can just keep it
   as an item with a flag or something like that." That is alternative A under Kind.
 - 6 Dec 2026, in session: a source, to the owner, is an external link.
 - 6 Dec 2026, in session, using the glossary's sense of source: a paper has exactly one
   source; LeStash doesn't merge or link duplicates, which are a data input problem. See [B-4](papers.md#b-4--a-paper-has-many-external-links).
+- 6 Dec 2026, in session: no fetching for now; details are extracted from what the paper
+  arrived with, and the owner edits them. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
