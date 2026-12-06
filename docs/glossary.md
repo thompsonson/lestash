@@ -17,12 +17,12 @@ these words in these senses; a new term is added here first.
 - **External link:** a link from an item to a document elsewhere: arXiv, a DOI, a
   publisher's page. A paper has any number of them, and none is "the" link. The owner
   calls these sources.
-- **Identifier:** an arXiv id or a DOI. An optional detail that helps fetch details and
-  spot the same work twice. Never a paper's identity: that is its item.
+- **Identifier:** an arXiv id or a DOI. An optional detail. Fetching details by it, and
+  spotting the same work twice, are parked. Never a paper's identity: that is its item.
 - **Source:** where an item was imported from, such as arXiv, LinkedIn, a PDF folder or
   the Kobo (`source_type`, `lestash sources sync`). Not an external link.
-- **History:** the saved earlier values of an item's title, author, link, content and
-  metadata (`item_history`). A paper's details are versioned by it.
+- **History:** the saved earlier values of an item's title, author, content and metadata
+  (`item_history`); a change to its `url` alone is not saved. A paper's details are versioned by it.
 - **PDF version:** one of an item's PDFs, oldest first: for a paper, the clean original,
   then each annotated state. The newest is the current PDF.
 - **Collection:** a list of items the owner makes. A shown collection is one switched on

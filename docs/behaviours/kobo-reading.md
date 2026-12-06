@@ -112,8 +112,8 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
 
 ### B-3 — The Kobo shows the paper's details
 
-- **Observed behaviour:** the owner sets a paper's title, principal author and published
-  link in LeStash. The Kobo lists the paper by that title and author.
+- **Observed behaviour:** the owner sets a paper's title and principal author in
+  LeStash. The Kobo lists the paper by that title and author.
 - **Done when:** the Kobo's library shows each paper by its LeStash title and principal
   author; the paper's page in LeStash shows its own PDF and its external links.
 - **Settled in:** `evolving`.
@@ -146,8 +146,9 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
   - R-4.3 (safety): A status only moves forward in Jelu: unread, reading, finished.
   - R-4.4 (safety): Jelu being down never stops the import or the annotated
     versions.
-- **Accepted violation:** a status change seen while Jelu is down is not sent later. It
-  goes at the next sync with Jelu up, if the Kobo still shows it. The owner: "if available
+- **Accepted violation:** a status change seen while Jelu is down is not kept to send
+  later. The next sync with Jelu up sends whatever status the Kobo shows then, so a change
+  the Kobo no longer shows is lost. The owner: "if available
   great otherwise it is lost."
 - **Open:**
   - Papers have no ISBN. Today only a book with an ISBN, or one already in Jelu, is sent.

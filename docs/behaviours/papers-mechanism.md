@@ -36,7 +36,8 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
 - A PDF carries its own title and author in its document details, often wrong: Gray's
   says "Microsoft Word - TheTransactionConcept.doc", by "gray". Its first page usually
   shows the real title, the authors, and sometimes a DOI or arXiv id.
-- `item_history` saves the old title, author, `url`, content and metadata on each change.
+- `item_history` saves the old title, author, content and metadata when one of them
+  changes; a change to `url` alone is not saved.
   It does not save `item_agents`, so a change to a People link is not versioned.
 - The app's edit form changes the title and the text only.
 
@@ -62,9 +63,9 @@ parked, as is any filter on bad titles.
 
 - An item has one `url`. An arXiv item's link is its abstract page; a PDF from `pdf add`
   has none.
-- Every change to an item saves its old title, author, `url`, content and metadata in
-  `item_history`. So details and links kept in the item's fields and metadata are
-  versioned already.
+- `item_history` saves a row when an item's title, author, content or metadata changes;
+  the row holds the old `url` too, but a change to `url` alone saves nothing. So details
+  and links kept in the title, author and metadata are versioned already; `url` is not.
 
 ### Proposed
 

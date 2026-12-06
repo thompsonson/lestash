@@ -798,7 +798,7 @@ Read from the app's code and the live data, not yet walked on a phone:
 | P5 | A PDF item's page has no link to open its PDF (#469). | Visibility of system status |
 | P6 | Gray's PDF calls itself "Microsoft Word - TheTransactionConcept.doc", by "gray", which is what the Kobo shows. The first iteration takes it as it is; you correct it. | Match with the real world |
 | P7 | An arXiv paper's authors are People; a PDF paper has none, and an item's `author` text is empty. | Consistency |
-| P8 | History versions the title, author, link, text and metadata, but not People links. | — |
+| P8 | History versions the title, author, text and metadata, but not a change to the link alone, nor People links. | — |
 
 ### 1. Objects
 
@@ -824,7 +824,7 @@ Read from the app's code and the live data, not yet walked on a phone:
 |---|---|---|
 | Mark as a paper | item page, More; the share screen for a PDF or a link | ✗ |
 | Unmark | parked: "We don't need that feature right now." | — |
-| Edit details: title, authors in order, year, identifiers, external links | paper page, Edit; one form | title only |
+| Edit details: title, authors in order, year, identifiers, external links | paper page, Edit; one form | title and text only |
 | Add an external link, or a DOI | paper page, in the links list | ✗ |
 | Extract details again | paper page, More; asks before replacing what you typed | ✗ |
 | Open the current PDF | paper page, first action | ✗ (#469) |
