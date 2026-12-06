@@ -29,6 +29,20 @@ The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
 | S2 | `kobo extract-notes`: read each new annotated state | notes, `annotated` activities |
 | S3 | `kobo push-jelu --apply`: send reading status; its failure is ignored | Jelu |
 
+### As built after #471
+
+The decisions below changed the plug-in to run its steps one after another:
+
+| # | Step |
+|---|---|
+| 1–2 | Mount read-only; snapshot |
+| 3 | Unmount |
+| 4 | Wait for `lestash-kobo-sync@`: `sources sync kobo` (import, link copies by copy record or bytes), then `kobo annotated` (each annotated state becomes the paper's next PDF version) |
+| 5 | Start `lestash-kobo-jelu@` without waiting: `kobo push-jelu --apply` |
+| 6 | `kobo write-collections --mount` |
+| 7 | `kobo copy-files --mount`: never a second copy of an item copied and not taken off |
+| 8 | `kobo eject` |
+
 ## Matching a copy to its paper
 
 - A book is linked `alternate_of` its paper when the book holds the paper's exact bytes

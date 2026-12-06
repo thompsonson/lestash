@@ -112,6 +112,16 @@ def taken_off(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool
     return False
 
 
+def copied(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool:
+    """Whether LeStash copied the item to the device and the copy hasn't left it. The
+    owner may have drawn on it since, so its bytes don't say (R-1.3)."""
+    row = conn.execute(
+        "SELECT 1 FROM item_places WHERE item_id = ? AND place = ? AND copied_at IS NOT NULL",
+        (item_id, place),
+    ).fetchone()
+    return row is not None and not taken_off(conn, item_id, place)
+
+
 def _utc(text: object) -> datetime:
     when = datetime.fromisoformat(str(text).replace("Z", "+00:00").replace(" ", "T"))
     return when if when.tzinfo else when.replace(tzinfo=UTC)
@@ -193,6 +203,8 @@ def to_copy(
             continue
         if taken_off(conn, newest, place):
             continue  # you took it off: it stays off until you send it again
+        if copied(conn, newest, place):
+            continue  # copied and not taken off: never a second copy, however drawn on
         source_type, title = conn.execute(
             "SELECT source_type, title FROM items WHERE id = ?", (newest,)
         ).fetchone()

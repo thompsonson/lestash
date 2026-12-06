@@ -89,8 +89,8 @@ def test_an_item_asked_for_is_copied_checked_and_recorded(device, test_db, paper
     assert place.path == "LeStash/Typing an Ontology.pdf" and place.copied_at
     assert place.text() == "Copied, waiting for the Kobo to import it"
     assert status == "completed"
-    again = _copy(device)  # before the Kobo imports it: no second copy
-    assert again.exit_code == 0 and "already on the Kobo as" in again.output
+    again = _copy(device)  # before the Kobo imports it: no second copy, by its record
+    assert again.exit_code == 0 and "Nothing to copy" in again.output
     assert len(list((device / "LeStash").iterdir())) == 1
 
 

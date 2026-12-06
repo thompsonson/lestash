@@ -25,6 +25,8 @@ REVISION_ORIGIN = "manual"
 ALTERNATE = "alternate_of"
 # Who links a copy to its PDF: the same bytes
 COPY_ORIGIN = "linker:sha256"
+# Or the copy record: the book at the path LeStash copied the item to
+RECORD_ORIGIN = "linker:copy-record"
 
 
 class VersionError(ValueError):
@@ -170,10 +172,12 @@ def link_revision(conn: sqlite3.Connection, newer_id: int, older_id: int) -> boo
 
 
 def link_copies(conn: sqlite3.Connection) -> int:
-    """Link each item holding a PDF's exact bytes to that PDF, ``alternate_of``.
+    """Link each copy of a PDF to it, ``alternate_of``: an item holding its exact bytes,
+    or the Kobo book at the path LeStash copied it to.
 
-    A Kobo book copied from a PDF item holds the copied bytes as its first file version,
-    so it is linked even after notes drawn on it change the file. Rejected links stay
+    A Kobo book copied from a PDF item holds the copied bytes as its first file version
+    when LeStash saw it before it was drawn on. One drawn on first is found by its copy
+    record. Rejected links stay
     rejected. Returns how many were added; the caller commits.
     """
     pdfs = conn.execute(
@@ -197,4 +201,31 @@ def link_copies(conn: sqlite3.Connection) -> int:
         f" VALUES (?, ?, '{ALTERNATE}', ?, '{COPY_ORIGIN}', 'confirmed')",
         sorted(links),
     )
+    conn.executemany(
+        "INSERT OR IGNORE INTO item_links (from_id, to_id, kind, evidence, origin, status)"
+        f" VALUES (?, ?, '{ALTERNATE}', ?, '{RECORD_ORIGIN}', 'confirmed')",
+        _recorded_copies(conn),
+    )
     return conn.total_changes - before
+
+
+def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
+    """(book, item, path) for each Kobo book at the path LeStash copied an item to,
+    first seen after the copy was made: that item's copy, whatever was drawn on it
+    before LeStash first saw it (#471, R-1.3, R-2.2). LeStash never overwrites a file,
+    so the path was free when it copied there."""
+    return [
+        (r[0], r[1], r[2])
+        for r in conn.execute(
+            """
+            SELECT b.id, p.item_id, p.path FROM item_places p
+            JOIN items b ON b.source_type = 'kobo'
+              AND json_extract(b.metadata, '$.device_path') = p.path
+            WHERE p.place = 'kobo' AND p.path IS NOT NULL AND p.copied_at IS NOT NULL
+              AND b.id != p.item_id
+              AND (SELECT MIN(datetime(m.created_at)) FROM item_media m
+                   WHERE m.item_id = b.id AND m.media_type = 'pdf') >= datetime(p.copied_at)
+            ORDER BY b.id
+            """
+        )
+    ]

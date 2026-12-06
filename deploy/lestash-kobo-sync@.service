@@ -1,6 +1,7 @@
 [Unit]
-Description=Import the newest Kobo snapshot into LeStash (run %i)
-# Started by lestash-kobo.service once the snapshot is taken, one instance per plug-in.
+Description=Import the newest Kobo snapshot into LeStash, with its annotated states (run %i)
+# Started by lestash-kobo.service once the snapshot is taken, one instance per plug-in,
+# which waits for it before writing collections and copying files (#471).
 # Not tied to the device: it reads the snapshot store, so it keeps running after the
 # Kobo is unplugged.
 
@@ -9,10 +10,9 @@ CollectMode=inactive-or-failed
 
 [Service]
 Type=oneshot
+# The plug-in waits for this unit: a hung import must not hold the Kobo for ever
+TimeoutStartSec=5min
 ExecStart=/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash sources sync kobo
-# Then read the notes drawn on PDFs, from each annotated state not read yet (#338)
-ExecStart=/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo extract-notes
-# Then send the reading and finished books to Jelu, the tracker of record (#203).
-# Last, and "-": Jelu being down never fails the import or the notes before it
-ExecStart=-/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo push-jelu --apply
+# Then make each annotated state of a copy its paper's next PDF version (#471)
+ExecStart=/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo annotated
 WorkingDirectory=%h/Projects/thompsonson/lestash
