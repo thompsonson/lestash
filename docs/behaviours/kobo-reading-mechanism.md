@@ -176,7 +176,11 @@ Recorded here as the owner makes them, with the owner's words.
   [Who owns what](kobo-reading.md#who-owns-what) and [B-4](kobo-reading.md#b-4--reading-status-reaches-jelu-when-jelu-is-up).
 - 6 Dec 2026, in session, on the order of a plug-in: "The book should be copied before a
   collection, and I think so at least, and that's why I say I want to analyse it, just in
-  case that creates another issue elsewhere." Not yet settled.
+  case that creates another issue elsewhere."
+- 6 Dec 2026, in session: two plug-ins for now (alternative C): "let's just go with 2
+  plugins for now. Raise an issue for us to investigate it". One plug-in (B) is
+  investigated in #472. Bug 2 still needs a fix: without one, the second plug-in also
+  writes the collection before its own links, so it takes a third.
 - 6 Dec 2026, in session, on how notes are kept: the paper's PDF is the latest annotated
   version, with the clean original kept; single marks are not extracted, and the existing
   mark items are removed. See [B-2](kobo-reading.md#b-2--the-papers-pdf-is-the-latest-annotated-version).

@@ -9,7 +9,7 @@ The owner reads papers on a Kobo and draws notes on them with its pen. LeStash h
 papers and is where the owner finds and thinks with what they read. Jelu is where reading
 status is tracked.
 
-Today a paper sent to the Kobo can take two plug-ins to appear in its collection. Once
+Today a paper sent to the Kobo can take more than two plug-ins to appear in its collection. Once
 the owner draws on a copy, LeStash can lose track of it: the notes land on a stray book
 entry rather than on the paper, and LeStash copies the paper to the Kobo a second time. The
 Kobo shows file names and missing authors, not the paper's details. Reading status reaches
@@ -51,16 +51,17 @@ anything. It's something we do in Listash."
 ### B-1 — A paper asked for reaches the Kobo, once
 
 - **Observed behaviour:** a paper in a shown collection, or sent on its own, is on the
-  Kobo after a plug-in, and in its collection there. LeStash puts it there once. After the
+  Kobo after a plug-in, and in its collection after the next one. LeStash puts it there once. After the
   owner draws on it, LeStash still knows it is there and doesn't copy it again.
-- **Done when:** after a plug-in and eject, the Kobo lists the paper in its collection, and
-  holds exactly one copy of it, whatever the owner drew on it.
+- **Done when:** after two plug-ins, the Kobo lists the paper in its collection, and holds
+  exactly one copy of it, whatever the owner drew on it.
 - **Settled in:** `evolving`.
 - **Mechanism lives in:** [mechanism, Copying](kobo-reading-mechanism.md#copying) and
   [Collections](kobo-reading-mechanism.md#collections).
 - **Rules:**
   - R-1.1 (example): The owner shows "Saga reading set", with three papers, and plugs the
-    Kobo in. After the eject, the Kobo lists the three papers in "Saga reading set".
+    Kobo in. After the eject, the three papers are on the Kobo. At the next plug-in, the Kobo
+    lists them in "Saga reading set".
   - R-1.2 (safety): LeStash never overwrites or deletes a file on the Kobo.
   - R-1.3 (safety): While a copy of a paper is on the Kobo, LeStash makes no other copy of
     it, whatever the owner drew on it.
@@ -70,9 +71,9 @@ anything. It's something we do in Listash."
     for it again.
   - R-1.6 (example, negative): The owner draws on the Gray copy and plugs in. LeStash does
     not copy Gray again. (Broken on 6 Dec 2026: it made "… (d1ea5a8e).pdf".)
-- **Open:**
-  - R-1.1 asks for one plug-in. Today it takes two, as the Kobo only imports a new file on
-    eject. Is one plug-in required, or is two acceptable if LeStash says so (B-5)?
+- **Settled in part:** two plug-ins, the owner, 6 Dec 2026, in session: "let's just go
+  with 2 plugins for now. Raise an issue for us to investigate it". One plug-in is
+  investigated in #472.
 
 ### B-2 — The paper's PDF is the latest annotated version
 
