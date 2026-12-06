@@ -256,3 +256,30 @@ def test_a_book_linked_to_two_items_goes_to_the_one_it_was_copied_from(device, t
     with get_connection(test_db) as conn:
         assert _versions(conn, paper) == [CLEAN, INKED]
         assert _versions(conn, other.item_id) == [b"%PDF-1.4 another paper"]
+
+
+def test_a_path_used_again_belongs_to_the_new_copy(device, test_db, paper) -> None:
+    """Review round 1 (r2.1): a copy taken off, then another item of the same title copied
+    to the same path. The new copy's states go to the new item, and only states seen
+    since it was copied."""
+    _plug_in(device, test_db, 1)
+    _draw(device, INKED)
+    _plug_in(device, test_db, 2)  # Sagas v1 annotated: its version 2
+    (device / COPY).unlink()
+    with get_connection(test_db) as conn:
+        set_wanted(conn, paper, KOBO, False)
+        second = add_pdf(
+            conn, test_db, b"%PDF-1.4 sagas, second edition", "Sagas.pdf", extract=False
+        )
+        set_wanted(conn, second.item_id, KOBO, True)
+        conn.commit()
+    _plug_in(device, test_db, 3)  # seen gone; the second edition copied to the same path
+    assert (device / COPY).read_bytes() == b"%PDF-1.4 sagas, second edition"
+    _draw(device, b"%PDF-1.4 sagas, second edition, with ink")
+    _plug_in(device, test_db, 4)
+    with get_connection(test_db) as conn:
+        assert _versions(conn, second.item_id) == [
+            b"%PDF-1.4 sagas, second edition",
+            b"%PDF-1.4 sagas, second edition, with ink",
+        ]
+        assert _versions(conn, paper) == [CLEAN, INKED]

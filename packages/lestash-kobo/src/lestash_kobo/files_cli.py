@@ -223,11 +223,14 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
                     console.print(f"[red]{error}[/red]")
                 for missing in result.missing:
                     console.print(f"[yellow]{missing}; waiting[/yellow]")
+                # A state waiting for its file is a failure too: it holds back that
+                # book's later states until the file is back
+                problems = result.errors + [f"{m}; waiting" for m in result.missing]
                 run.finish(
-                    "failed" if result.errors else "completed",
+                    "failed" if problems else "completed",
                     items_added=0,
                     items_updated=result.versions,
-                    error="; ".join(result.errors) or None,
+                    error="; ".join(problems) or None,
                 )
         console.print(
             f"Read {result.states} annotated states: {result.versions} new PDF versions"

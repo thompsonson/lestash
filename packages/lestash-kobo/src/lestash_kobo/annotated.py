@@ -74,27 +74,29 @@ def _when(value: object) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-def _copies(conn: sqlite3.Connection) -> list[tuple[int, int]]:
-    """(book, paper) for each Kobo book linked as a copy of an item that isn't a book.
-    A book linked to two items goes to the one LeStash copied to its path, else the
-    lowest id."""
+def _copies(conn: sqlite3.Connection) -> list[tuple[int, int, datetime | None]]:
+    """(book, paper, since) for each Kobo book linked as a copy of an item that isn't a
+    book. A book linked to two items goes to the one whose copy LeStash made at its path
+    and hasn't seen leave, the newest such copy first; else the lowest id. ``since`` is
+    when that copy was made: states seen before it belong to an earlier file there."""
     rows = conn.execute(
         """
-        SELECT l.from_id, l.to_id FROM item_links l
+        SELECT l.from_id, l.to_id, c.copied_at FROM item_links l
         JOIN items b ON b.id = l.from_id AND b.source_type = ?
           AND b.source_id NOT LIKE 'bookmark:%'
         JOIN items p ON p.id = l.to_id AND p.source_type != ?
         LEFT JOIN item_places c ON c.item_id = l.to_id AND c.place = 'kobo'
           AND c.path = json_extract(b.metadata, '$.device_path')
+          AND c.copied_at IS NOT NULL AND c.removed_at IS NULL
         WHERE l.kind = 'alternate_of' AND l.status = 'confirmed'
-        ORDER BY l.from_id, c.item_id IS NULL, l.to_id
+        ORDER BY l.from_id, c.item_id IS NULL, datetime(c.copied_at) DESC, l.to_id
         """,
         (SOURCE_TYPE, SOURCE_TYPE),
     ).fetchall()
-    chosen: dict[int, int] = {}
-    for book, paper in rows:
-        chosen.setdefault(book, paper)
-    return sorted(chosen.items())
+    chosen: dict[int, tuple[int, datetime | None]] = {}
+    for book, paper, copied_at in rows:
+        chosen.setdefault(book, (paper, _when(copied_at) if copied_at else None))
+    return [(book, paper, since) for book, (paper, since) in sorted(chosen.items())]
 
 
 def _states(conn: sqlite3.Connection, book_id: int) -> list[_State]:
@@ -154,11 +156,13 @@ def _make_version(
 def apply_annotated_states(conn: sqlite3.Connection, config: Config) -> AnnotatedResult:
     """Apply every annotated state not read yet to its paper. Commits after each state."""
     result = AnnotatedResult()
-    for book_id, paper in _copies(conn):
+    for book_id, paper, since in _copies(conn):
         last = _read_up_to(conn, book_id)
         for state in _states(conn, book_id):
             if last is not None and state.seen <= last:
                 continue
+            if since is not None and state.seen < since:
+                continue  # an earlier file at the path, before this copy was made
             path = media_file({"sha256": state.sha256, "local_path": state.local_path}, config)
             if path is None:
                 result.missing.append(

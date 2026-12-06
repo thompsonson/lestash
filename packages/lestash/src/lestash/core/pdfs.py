@@ -210,10 +210,11 @@ def link_copies(conn: sqlite3.Connection) -> int:
 
 
 def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
-    """(book, item, path) for each Kobo book at the path LeStash copied an item to,
-    first seen after the copy was made: that item's copy, whatever was drawn on it
-    before LeStash first saw it (#471, R-1.3, R-2.2). LeStash never overwrites a file,
-    so the path was free when it copied there."""
+    """(book, item, path) for each Kobo book at the path LeStash copied an item to and
+    hasn't seen leave, seen there since the copy was made: that item's copy, whatever
+    was drawn on it before LeStash first saw it (#471, R-1.3, R-2.2). LeStash never
+    overwrites a file, so the path was free when it copied there; a path used again
+    after a copy was taken off is the new copy's."""
     return [
         (r[0], r[1], r[2])
         for r in conn.execute(
@@ -222,9 +223,10 @@ def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
             JOIN items b ON b.source_type = 'kobo'
               AND json_extract(b.metadata, '$.device_path') = p.path
             WHERE p.place = 'kobo' AND p.path IS NOT NULL AND p.copied_at IS NOT NULL
-              AND b.id != p.item_id
-              AND (SELECT MIN(datetime(m.created_at)) FROM item_media m
-                   WHERE m.item_id = b.id AND m.media_type = 'pdf') >= datetime(p.copied_at)
+              AND p.removed_at IS NULL AND b.id != p.item_id
+              AND EXISTS (SELECT 1 FROM item_media m
+                          WHERE m.item_id = b.id AND m.media_type = 'pdf'
+                            AND datetime(m.created_at) >= datetime(p.copied_at))
             ORDER BY b.id
             """
         )
