@@ -48,6 +48,9 @@ The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
   `alternate_of` paper, when it has one.
 - States are read in order, and each note is matched across states, so a later state adds
   only new notes; an erased one is kept, marked.
+- Today's notes break R-2.8 by design: each mark is a `pdf_annotation` item (321 on 9 books
+  on 6 Dec 2026). The paper's own PDF never gets a new version; the annotated states are
+  versions of the book's PDF, and the activity is recorded on the book.
 
 ## Copying
 
@@ -87,7 +90,7 @@ The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
 
 ## Where it breaks the behaviours
 
-### 1. An annotated copy is lost and copied again (breaks R-1.3, R-1.6, R-2.2, R-2.4)
+### 1. An annotated copy is lost and copied again (breaks R-1.3, R-1.6, R-2.2, R-2.5)
 
 What happened on 6 Dec 2026 (times UTC):
 
@@ -174,3 +177,6 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session, on the order of a plug-in: "The book should be copied before a
   collection, and I think so at least, and that's why I say I want to analyse it, just in
   case that creates another issue elsewhere." Not yet settled.
+- 6 Dec 2026, in session, on how notes are kept: the paper's PDF is the latest annotated
+  version, with the clean original kept; single marks are not extracted, and the existing
+  mark items are removed. See [B-2](kobo-reading.md#b-2--the-papers-pdf-is-the-latest-annotated-version).

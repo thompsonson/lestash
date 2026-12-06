@@ -38,10 +38,12 @@ anything. It's something we do in Listash."
 - **Copy:** a paper's PDF as LeStash put it on the Kobo.
 - **Book:** the Kobo's entry for a file in its library; in LeStash, a `kobo` item.
 - **Annotated state:** the bytes of a copy at one snapshot, after the owner drew on it.
-- **Note:** one annotation read from an annotated state.
+- **Version:** one of a paper's PDFs in LeStash: the clean original, then each annotated
+  state in turn.
 - **Plug-in:** the owner connects the Kobo; LeStash works on it, then ejects it.
 - **Eject:** the Kobo leaves USB mode, saves its own database and imports new files.
-- **Sync:** LeStash's import of one plug-in's snapshot, its notes and its Jelu update.
+- **Sync:** LeStash's import of one plug-in's snapshot, its annotated states and its Jelu
+  update.
 - **Shown collection:** a LeStash collection the owner has switched on for the Kobo.
 
 ## Behaviours
@@ -72,27 +74,49 @@ anything. It's something we do in Listash."
   - R-1.1 asks for one plug-in. Today it takes two, as the Kobo only imports a new file on
     eject. Is one plug-in required, or is two acceptable if LeStash says so (B-5)?
 
-### B-2 — Notes reach the paper
+### B-2 — The paper's PDF is the latest annotated version
 
-- **Observed behaviour:** the notes the owner draws on a copy show on the paper in
-  LeStash, after the plug-in that follows. Each annotated state adds the notes new in it; a
-  note the owner erased stays, marked erased.
-- **Done when:** the paper's page in LeStash lists every note drawn on its copy, and opens
-  the annotated PDF.
-- **Settled in:** `evolving`.
+- **Observed behaviour:** each time the owner draws on a copy and plugs in, the annotated
+  PDF becomes the paper's current PDF in LeStash, as its next version. The clean original
+  stays as version 1, and every earlier version stays in the paper's history. LeStash
+  doesn't pull single marks out of the PDF.
+- **Done when:** the paper's page in LeStash opens the latest annotated PDF, and lists its
+  earlier versions back to the clean original.
+- **Settled in:** the owner, 6 Dec 2026, in session:
+  - "every time a new version comes from Kobo, that is put into the stash as the current
+    version."
+  - "we definitely keep a clean original, and then every new sync with new annotation gets
+    incremented as the next version. Of course, we don't want to add versions when there's
+    no change."
+  - "The Kobo always gets the latest version."
+  - "if I have annotated a document, that should be an activity."
+  - On the single marks: "We can remove all the child markings"; "I don't believe they
+    have any value."
 - **Mechanism lives in:** [mechanism, Matching a copy to its paper](kobo-reading-mechanism.md#matching-a-copy-to-its-paper)
   and [Notes](kobo-reading-mechanism.md#notes).
 - **Rules:**
-  - R-2.1 (safety): LeStash never loses an annotated state it has received.
-  - R-2.2 (liveness): Every annotated state of a copy reaches its paper, including one
-    drawn before LeStash first saw the copy on the Kobo.
-  - R-2.3 (invariant): Every note belongs to exactly one paper, and is listed once however
-    many annotated states hold it.
-  - R-2.4 (example): The owner finishes Gray 1981 with 110 notes and plugs in. The paper
-    "The Transaction Concept: Virtues and Limitations" lists the 110 notes. (Broken on 6 Dec
-    2026: they went to a stray book entry.)
-  - R-2.5 (example): The owner erases a note and plugs in. The paper still lists it, marked
-    erased.
+  - R-2.1 (safety): LeStash never loses an annotated state it has received, nor the clean
+    original.
+  - R-2.2 (liveness): Every annotated state of a copy becomes a version of its paper,
+    including one drawn before LeStash first saw the copy on the Kobo.
+  - R-2.3 (invariant): A paper's versions are in the order the Kobo produced them; the
+    newest is the current PDF.
+  - R-2.4 (safety): A plug-in where a copy's bytes did not change adds no version.
+  - R-2.5 (example): The owner finishes Gray 1981 and plugs in. The paper "The Transaction
+    Concept: Virtues and Limitations" opens the annotated PDF as version 2; version 1 is
+    the clean original. (Broken on 6 Dec 2026: the annotated PDF went to a stray book
+    entry.)
+  - R-2.6 (example): Each new version records an "annotated" activity on the paper, shown
+    on the Timeline as, for example, "annotated · The Transaction Concept: Virtues and
+    Limitations · PDF version 2".
+  - R-2.7 (safety): A copy LeStash puts on the Kobo is the paper's latest version.
+  - R-2.8 (invariant): LeStash keeps no item for a single mark drawn on a PDF.
+- **Follow-up:** once this is built, the 321 existing mark items, on 9 books, are removed,
+  after a labelled backup and with the owner's go-ahead.
+- **Open (parked by the owner):**
+  - Making the owner's handwritten notes searchable, or adding notes as child items of a
+    paper through a CLI, by an agent or in a chat session.
+  - Sending the clean original to the Kobo instead of the latest version.
 
 ### B-3 — The Kobo shows the paper's details
 
@@ -117,7 +141,7 @@ anything. It's something we do in Listash."
 
 - **Observed behaviour:** at each sync, if Jelu is reachable, the reading status the Kobo
   holds (reading, finished) is sent to Jelu. If Jelu isn't reachable, that sync sends
-  nothing, and the import and the notes still complete.
+  nothing, and the import and the annotated versions still complete.
 - **Done when:** after a sync with Jelu up, Jelu shows the status the Kobo shows.
 - **Settled in:** the owner, 6 Dec 2026, in session: "For now I suggest we just update at
   sync, if available great otherwise it is lost. There is no need to 'poll' for Jelu."
@@ -125,10 +149,11 @@ anything. It's something we do in Listash."
 - **Rules:**
   - R-4.1 (example): The owner finishes Gray 1981 and plugs in with Jelu up. Jelu shows it
     finished.
-  - R-4.2 (example, negative): Jelu is down at a sync. Nothing is sent; the notes still
-    reach the paper.
+  - R-4.2 (example, negative): Jelu is down at a sync. Nothing is sent; the annotated
+    versions still reach the paper.
   - R-4.3 (safety): A status only moves forward in Jelu: unread, reading, finished.
-  - R-4.4 (safety): Jelu being down never stops the import or the notes.
+  - R-4.4 (safety): Jelu being down never stops the import or the annotated
+    versions.
 - **Accepted violation:** a status change seen while Jelu is down is not sent later. It
   goes at the next sync with Jelu up, if the Kobo still shows it. The owner: "if available
   great otherwise it is lost."
