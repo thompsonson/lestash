@@ -159,8 +159,10 @@ def on_kobo(conn: sqlite3.Connection, item_id: int) -> bool:
     )
 
 
-def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path, str] | None:
-    """The item's current PDF file and its SHA-256, or None if it holds none."""
+def _pdf_row(
+    conn: sqlite3.Connection, config: Config, item_id: int
+) -> tuple[Path, str | None] | None:
+    """The item's current PDF file and its stored SHA-256, if any; None if it holds none."""
     row = conn.execute(
         "SELECT sha256, local_path FROM item_media WHERE item_id = ?"
         " AND media_type IN (?, ?) AND superseded_at IS NULL"
@@ -170,9 +172,16 @@ def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path
     if row is None:
         return None
     path = media_file({"sha256": row[0], "local_path": row[1]}, config)
-    if path is None:
+    return None if path is None else (path, row[0])
+
+
+def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path, str] | None:
+    """The item's current PDF file and its SHA-256, or None if it holds none."""
+    found = _pdf_row(conn, config, item_id)
+    if found is None:
         return None
-    return path, row[0] or sha_file(path)
+    path, sha = found
+    return path, sha or sha_file(path)
 
 
 def copy_stages(
@@ -199,7 +208,8 @@ def copy_stages(
         (source_type,) = conn.execute(
             "SELECT source_type FROM items WHERE id = ?", (newest,)
         ).fetchone()
-        if source_type != KOBO and pdf_of(conn, config, newest) is not None:
+        # Only whether the file is there: never hash it to build a status (#468 r2.1)
+        if source_type != KOBO and _pdf_row(conn, config, newest) is not None:
             pending += 1
     return pending, done
 
