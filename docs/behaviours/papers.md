@@ -25,7 +25,9 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
 - **Details:** a paper's title, authors with a principal author, and external links
   (arXiv, a DOI, a publisher's page; there is no single published link). Owned
   by LeStash (see [Who owns what](kobo-reading.md#who-owns-what)).
-- **Identifier:** an arXiv id or a DOI.
+- **Identifier:** an arXiv id or a DOI. One of a paper's details, and optional: it helps
+  find details and spot the same work twice. A paper's identity in LeStash is its item,
+  never an identifier.
 - **Mark as a paper:** the owner says an item is a paper.
 
 ## Behaviours
@@ -89,8 +91,12 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
     new version of the item; the latest is current.
   - R-3.5 (example): The owner corrects the principal author, then a fetch changes it back.
     The fetched value is current, and the owner's correction is in the history.
-- **Open:**
-  - Where the identifier comes from.
+  - R-3.6 (example): LeStash takes an identifier from the arXiv import, the shared link or
+    the PDF's first page or details. A title search only suggests one, for the owner to
+    confirm. The owner can add one, such as a DOI, at any time.
+  - R-3.7 (invariant): A paper needs no identifier; one without is a paper all the same.
+- **Settled further:** the owner, 6 Dec 2026, in session: "we should have the ability to
+  add a DOI if available but that is not the LeStash ID for a paper."
 
 ### B-4 — One paper, many sources
 

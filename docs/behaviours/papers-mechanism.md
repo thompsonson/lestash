@@ -74,3 +74,6 @@ Recorded here as the owner makes them, with the owner's words.
   and [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
 - 6 Dec 2026, in session: a paper has many external links, no single published one; a
   preprint and its published version are one paper. See [B-4](papers.md#b-4--one-paper-many-sources).
+- 6 Dec 2026, in session: an identifier is an optional detail, taken from the import, the
+  shared link or the PDF, suggested by a title search, or added by the owner; it is never
+  the paper's LeStash identity. See [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
