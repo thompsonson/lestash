@@ -39,6 +39,7 @@ from lestash.core.item_places import (
     set_wanted,
     to_copy,
 )
+from lestash.core.pdfs import link_copies
 from lestash.core.sync import SyncAlreadyRunning, SyncRun
 from rich.console import Console
 
@@ -302,6 +303,9 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
                         record_copy(conn, r.wanted.item_id, KOBO, r.path, r.wanted.sha256, when)
                         word = "copied to" if r.made else "already on the Kobo as"
                         console.print(f"{r.wanted.title}: {word} {r.path}")
+                # A PDF returned unchanged to its old path is a book the Kobo already
+                # holds: no import will change it, so link it now (#473, r5.1)
+                link_copies(conn)
                 conn.commit()
                 run.finish(
                     "failed" if errors else "completed",

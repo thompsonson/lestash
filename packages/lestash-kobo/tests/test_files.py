@@ -248,6 +248,20 @@ def test_a_pdf_returned_unchanged_to_its_old_path_reads_as_on_the_kobo(
     assert "Nothing to copy" in _copy(device).output
 
 
+def test_a_pdf_returned_while_an_import_failed_reads_as_on_the_kobo(device, test_db, paper) -> None:
+    """r5.1, found again by the property test: removed and returned unchanged at a
+    plug-in whose import failed, so no later import changes its book."""
+    _copy(device)
+    _import(device, test_db, 1)
+    _cli("send", str(paper))
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _store({}, test_db).take(device, _at(2))  # the import fails
+    _copy(device)
+    _import(device, test_db, 3)
+    with get_connection(test_db) as conn:
+        assert on_kobo(conn, paper)
+
+
 def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(
     device, test_db, paper
 ) -> None:
