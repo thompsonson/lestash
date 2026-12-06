@@ -130,6 +130,8 @@ Sagas at 07:09:01.
 - **C. Match by content.** Compare the text, which notes don't change.
   - For: survives renames.
   - Against: inexact; two versions of a paper look alike.
+- The owner, 6 Dec 2026, asked to settle what a paper is first; matching follows from
+  [Papers, B-5](papers.md#b-5--a-paper-knows-its-pdf-versions-and-its-copies).
 
 ### The order of a plug-in
 

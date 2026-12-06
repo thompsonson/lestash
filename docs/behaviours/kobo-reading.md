@@ -34,7 +34,7 @@ anything. It's something we do in Listash."
 
 ## Terms
 
-- **Paper:** an item in LeStash holding a PDF the owner reads.
+- **Paper:** an item of kind `paper`, as in [Papers](papers.md).
 - **Copy:** a paper's PDF as LeStash put it on the Kobo.
 - **Book:** the Kobo's entry for a file in its library; in LeStash, a `kobo` item.
 - **Annotated state:** the bytes of a copy at one snapshot, after the owner drew on it.

@@ -6,7 +6,8 @@ is not changed to fit the mechanism.
 
 | Capability | Behaviours | Mechanism |
 |---|---|---|
-| Reading on the Kobo | [`kobo-reading.md`](kobo-reading.md), B-1 to B-5 | [`kobo-reading-mechanism.md`](kobo-reading-mechanism.md) |
+| Papers | [`papers.md`](papers.md), B-1 to B-5 | [`papers-mechanism.md`](papers-mechanism.md) |
+| Reading on the Kobo | [`kobo-reading.md`](kobo-reading.md), B-1 to B-5; builds on Papers | [`kobo-reading-mechanism.md`](kobo-reading-mechanism.md) |
 
 ## How a change goes
 
