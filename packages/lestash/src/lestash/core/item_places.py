@@ -42,21 +42,20 @@ class Wanted:
 def set_wanted(conn: sqlite3.Connection, item_id: int, place: str, wanted: bool) -> None:
     """Ask for an item on a device on its own, or stop asking. The caller commits.
 
-    Not asking any more never takes a copy off the device. Asking again forgets the
-    copy made of its newest version, so one taken off the device is copied back.
+    Not asking any more never takes a copy off the device. Asking again for one taken
+    off forgets the copy made of its newest version, so it is copied back; a copy still
+    there keeps its record.
     """
-    was = conn.execute(
-        "SELECT wanted FROM item_places WHERE item_id = ? AND place = ?", (item_id, place)
-    ).fetchone()
     conn.execute(
         "INSERT INTO item_places (item_id, place, wanted) VALUES (?, ?, ?)"
         " ON CONFLICT (item_id, place) DO UPDATE SET wanted = excluded.wanted",
         (item_id, place, int(wanted)),
     )
     newest = versions(conn, item_id)[0]
-    # Newly asked, or asked again for a copy taken off: forget the copy, so it is made
-    # again. Not on every call: a copy still there would lose its record.
-    if wanted and (not (was and was[0]) or taken_off(conn, newest, place)):
+    # Asked again for a copy taken off: forget the copy, so it is made again. Never for a
+    # copy still there, even after you stopped asking for it: its record is how LeStash
+    # knows it, however you drew on it (R-1.3, R-1.5; found by the property test, #473).
+    if wanted and taken_off(conn, newest, place):
         conn.execute(
             "UPDATE item_places SET copied_at = NULL, removed_at = NULL, last_error = NULL"
             " WHERE item_id = ? AND place = ?",

@@ -2,6 +2,7 @@
 record, each annotated state becomes its paper's next PDF version, and a paper is never
 copied twice. Each test names the rule of docs/behaviours/kobo-reading.md it checks."""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -193,3 +194,65 @@ def test_the_cli_reports_versions(device, test_db, paper) -> None:
     result = _cli("annotated")
     assert result.exit_code == 0, result.output
     assert "1 new PDF versions on 1 papers" in result.output
+
+
+def test_asking_again_while_the_copy_is_there_keeps_its_record(device, test_db, paper) -> None:
+    """R-1.3: found by the property test. Stopping and starting to ask for a paper whose
+    copy is still on the Kobo used to forget the copy, so a drawn-on copy was copied again."""
+    _plug_in(device, test_db, 1)
+    with get_connection(test_db) as conn:
+        set_wanted(conn, paper, KOBO, False)
+        set_wanted(conn, paper, KOBO, True)
+        conn.commit()
+    _draw(device, INKED)
+    _plug_in(device, test_db, 2)
+    _plug_in(device, test_db, 3)
+    assert _files(device) == ["Sagas.pdf"]
+
+
+def test_a_state_missing_from_the_store_waits_for_its_file(device, test_db, paper) -> None:
+    """R-2.1, R-2.3: a state whose file is gone stops that book's states until it is back,
+    so none is lost and none comes out of order."""
+    _plug_in(device, test_db, 1)
+    _draw(device, INKED)
+    _store({}, test_db).take(device, _at(2))
+    with get_connection(test_db) as conn:
+        SyncStore(conn, "kobo").run(KoboSource().sync({}))
+    blob = _store({}, test_db).blob_path(hashlib.sha256(INKED).hexdigest())
+    held = blob.read_bytes()
+    blob.unlink()
+    with get_connection(test_db) as conn:
+        waiting = apply_annotated_states(conn, test_db)
+        assert waiting.missing and waiting.versions == 0
+        blob.write_bytes(held)
+        back = apply_annotated_states(conn, test_db)
+        assert back.versions == 1
+        assert _versions(conn, paper) == [CLEAN, INKED]
+
+
+def test_a_book_linked_to_two_items_goes_to_the_one_it_was_copied_from(device, test_db) -> None:
+    """A copy also linked to another item, here one with a lower id, gives its versions to
+    the item LeStash copied, by its copy record."""
+    with get_connection(test_db) as conn:
+        other = add_pdf(conn, test_db, b"%PDF-1.4 another paper", "Other.pdf", extract=False)
+        paper = add_pdf(conn, test_db, CLEAN, "Sagas.pdf", extract=False).item_id
+        set_wanted(conn, paper, KOBO, True)
+        conn.commit()
+    assert other.item_id < paper
+    _plug_in(device, test_db, 1)
+    _plug_in(device, test_db, 2)
+    with get_connection(test_db) as conn:
+        book = conn.execute(
+            "SELECT from_id FROM item_links WHERE to_id = ? AND kind = 'alternate_of'", (paper,)
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO item_links (from_id, to_id, kind, origin, status)"
+            " VALUES (?, ?, 'alternate_of', 'linker:sha256', 'confirmed')",
+            (book, other.item_id),
+        )
+        conn.commit()
+    _draw(device, INKED)
+    _plug_in(device, test_db, 3)
+    with get_connection(test_db) as conn:
+        assert _versions(conn, paper) == [CLEAN, INKED]
+        assert _versions(conn, other.item_id) == [b"%PDF-1.4 another paper"]

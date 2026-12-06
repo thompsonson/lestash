@@ -76,20 +76,23 @@ def _when(value: object) -> datetime:
 
 def _copies(conn: sqlite3.Connection) -> list[tuple[int, int]]:
     """(book, paper) for each Kobo book linked as a copy of an item that isn't a book.
-    A book linked to two items goes to the one it was copied from, else the lowest."""
+    A book linked to two items goes to the one LeStash copied to its path, else the
+    lowest id."""
     rows = conn.execute(
         """
-        SELECT l.from_id, l.to_id, l.origin FROM item_links l
+        SELECT l.from_id, l.to_id FROM item_links l
         JOIN items b ON b.id = l.from_id AND b.source_type = ?
           AND b.source_id NOT LIKE 'bookmark:%'
         JOIN items p ON p.id = l.to_id AND p.source_type != ?
+        LEFT JOIN item_places c ON c.item_id = l.to_id AND c.place = 'kobo'
+          AND c.path = json_extract(b.metadata, '$.device_path')
         WHERE l.kind = 'alternate_of' AND l.status = 'confirmed'
-        ORDER BY l.from_id, l.origin != 'linker:copy-record', l.to_id
+        ORDER BY l.from_id, c.item_id IS NULL, l.to_id
         """,
         (SOURCE_TYPE, SOURCE_TYPE),
     ).fetchall()
     chosen: dict[int, int] = {}
-    for book, paper, _ in rows:
+    for book, paper in rows:
         chosen.setdefault(book, paper)
     return sorted(chosen.items())
 
