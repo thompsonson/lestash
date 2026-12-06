@@ -205,3 +205,10 @@ Recorded here as the owner makes them, with the owner's words.
   steps one after another, nothing left runs at once, so no formal model: the rules are
   checked by tests over sequences of plug-ins and drawing. The owner: "Go with your
   recommendation, document it and continue."
+- 6 Dec 2026, in session, on review r4.1: if LeStash copied a file, only its copy record
+  matches it to a paper; bytes match only files LeStash didn't copy. The owner: "Do it on
+  bytes, decided."
+- 6 Dec 2026, in session, on R-1.5: a request counts even before LeStash has seen the PDF
+  leave. A request is kept until the next plug-in: it copies the PDF back if it is gone,
+  and otherwise is done with. The owner: "a PDF that is removed from Kobo is allowed to
+  be returned to Kobo when the user requests".

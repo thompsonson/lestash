@@ -1,15 +1,17 @@
 """Reading on the Kobo, checked over random sequences of plug-ins and drawing (#471, #473).
 
-A Hypothesis state machine: one paper asked for on the Kobo, and a fake Kobo folder.
-Each step is a plug-in (snapshot, import, ``kobo annotated``, ``copy-files``, in the
-unit's order), a plug-in whose import fails, drawing on the copy, taking it off, or
-asking for the paper again. After every step it checks the safety and invariant rules
-of docs/behaviours/kobo-reading.md; a ``settle`` step, two plug-ins with no drawing,
-checks the liveness rules. What it can't show: the real Kobo is a fake folder here, the
-sequences are random and bounded, and there is one paper.
+A Hypothesis state machine: a paper asked for on the Kobo, perhaps later a second paper
+of the same title, and a fake Kobo folder. Each step is a plug-in (snapshot, import,
+``kobo annotated``, ``copy-files``, in the unit's order), a plug-in whose import fails,
+drawing on a copy, taking one off, asking for the first paper again, or sending the
+second paper. After every step it checks the safety and invariant rules of
+docs/behaviours/kobo-reading.md, for each paper; a ``settle`` step, two plug-ins with no
+drawing, checks the liveness rules. What it can't show: the real Kobo is a fake folder
+here, and the sequences are random and bounded.
 """
 
 import tempfile
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
@@ -27,7 +29,7 @@ from lestash.core.blobs import media_file
 from lestash.core.collections import KOBO
 from lestash.core.config import Config, GeneralConfig
 from lestash.core.database import get_connection, init_database
-from lestash.core.item_places import pdf_of, set_wanted
+from lestash.core.item_places import on_kobo, pdf_of, set_wanted
 from lestash.core.pdfs import add_pdf
 from lestash.core.sync import SyncStore
 from lestash_kobo import KoboSource
@@ -38,8 +40,21 @@ from typer.testing import CliRunner
 from .conftest import write_kobo_db
 
 CLEAN = b"%PDF-1.4 sagas, clean"
+SECOND = b"%PDF-1.4 sagas, second edition"
 FOREIGN = b"%PDF someone else's file"
 START = datetime(2026, 12, 6, 6, 0, tzinfo=UTC)
+
+
+@dataclass
+class Paper:
+    """What the test knows of one paper, to check LeStash against."""
+
+    item: int
+    taken_off: bool = False  # its copy taken off, not requested since (R-1.5)
+    requested: bool = False  # requested, and no plug-in has acted on it yet
+    off_minute: int = 0
+    received: list[bytes] = field(default_factory=list)  # copy bytes imports saw
+    written: list[bytes] = field(default_factory=list)  # every content its copy had
 
 
 class PlugIns(RuleBasedStateMachine):
@@ -66,16 +81,10 @@ class PlugIns(RuleBasedStateMachine):
         for rel, data in self.foreign.items():
             (self.device / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.device / rel).write_bytes(data)
-        with get_connection(self.config) as conn:
-            self.paper = add_pdf(conn, self.config, CLEAN, "Sagas.pdf", extract=False).item_id
-            set_wanted(conn, self.paper, KOBO, True)
-            conn.commit()
         self.minute = 0
         self.inks = 0
-        self.taken_off = False  # taken off, not asked for again since (R-1.5)
-        self.off_minute = 0
-        self.received: list[bytes] = []  # copy bytes each successful import saw
-        self.written: list[bytes] = [CLEAN]  # every content the copy has had, in order
+        self.papers: list[Paper] = []
+        self._add(CLEAN)
 
     def teardown(self) -> None:
         for p in getattr(self, "patches", []):
@@ -85,13 +94,20 @@ class PlugIns(RuleBasedStateMachine):
 
     # ── The world ─────────────────────────────────────────────────────────────────
 
+    def _add(self, data: bytes) -> None:
+        with get_connection(self.config) as conn:
+            item = add_pdf(conn, self.config, data, "Sagas.pdf", extract=False).item_id
+            set_wanted(conn, item, KOBO, True)
+            conn.commit()
+        self.papers.append(Paper(item, written=[data]))
+
     def _copy_time(self) -> str:
         """A copy is made just after the newest snapshot, as at a plug-in."""
         when = START + timedelta(minutes=self.minute, seconds=30)
         return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _copies(self) -> dict[str, bytes]:
-        """LeStash's copies on the Kobo: files in LeStash/ that aren't someone else's."""
+    def _files(self) -> dict[str, bytes]:
+        """LeStash's files on the Kobo: those in LeStash/ that aren't someone else's."""
         folder = self.device / "LeStash"
         if not folder.exists():
             return {}
@@ -101,41 +117,60 @@ class PlugIns(RuleBasedStateMachine):
             if p.is_file() and f"LeStash/{p.name}" not in self.foreign
         }
 
-    def _versions(self) -> list[bytes]:
+    def _owner(self) -> dict[str, Paper]:
+        """Each path to the paper whose copy LeStash made there, by its copy record."""
+        with get_connection(self.config) as conn:
+            rows = conn.execute(
+                "SELECT item_id, path FROM item_places WHERE place = 'kobo'"
+                " AND copied_at IS NOT NULL AND removed_at IS NULL"
+            ).fetchall()
+        by_item = {p.item: p for p in self.papers}
+        return {path: by_item[item] for item, path in rows if item in by_item}
+
+    def _copies_of(self, paper: Paper) -> dict[str, bytes]:
+        owner = self._owner()
+        return {rel: data for rel, data in self._files().items() if owner.get(rel) is paper}
+
+    def _versions(self, paper: Paper) -> list[bytes]:
         with get_connection(self.config) as conn:
             rows = conn.execute(
                 "SELECT sha256, local_path FROM item_media WHERE item_id = ?"
                 " AND media_type IN ('source_pdf', 'source_pdf_version')"
                 " ORDER BY media_type = 'source_pdf', position, id",
-                (self.paper,),
+                (paper.item,),
             ).fetchall()
         return [
             media_file({"sha256": s, "local_path": p}, self.config).read_bytes() for s, p in rows
         ]
 
-    def _current(self) -> bytes:
+    def _current(self, paper: Paper) -> bytes:
         with get_connection(self.config) as conn:
-            return pdf_of(conn, self.config, self.paper)[0].read_bytes()
+            return pdf_of(conn, self.config, paper.item)[0].read_bytes()
 
     def _plug_in(self, import_ok: bool = True) -> None:
         self.minute += 1
         _store({}, self.config).take(self.device, START + timedelta(minutes=self.minute))
         if import_ok:
-            copies = list(self._copies().values())
+            seen = {p.item: list(self._copies_of(p).values()) for p in self.papers}
             with get_connection(self.config) as conn:
                 SyncStore(conn, "kobo").run(KoboSource().sync({}))
                 apply_annotated_states(conn, self.config)
-            self.received += copies
-        before = set(self._copies())
-        current = self._current()
+            for p in self.papers:
+                p.received += seen[p.item]
+        before = set(self._files())
+        current = {p.item: self._current(p) for p in self.papers}
         result = CliRunner().invoke(
             KoboSource().get_commands(), ["copy-files", "--root", str(self.device)]
         )
         assert result.exit_code == 0, result.output
-        for rel in set(self._copies()) - before:
+        for p in self.papers:
+            p.requested = False  # this plug-in acted on every request
+        owner = self._owner()
+        for rel in set(self._files()) - before:
+            paper = owner[rel]
             # R-2.7: a copy LeStash puts on the Kobo is the paper's latest version
-            assert self._copies()[rel] == current
-            self.written.append(current)
+            assert self._files()[rel] == current[paper.item]
+            paper.written.append(current[paper.item])
 
     # ── Steps ─────────────────────────────────────────────────────────────────────
 
@@ -147,49 +182,67 @@ class PlugIns(RuleBasedStateMachine):
     def plug_in_import_fails(self) -> None:
         self._plug_in(import_ok=False)
 
-    @precondition(lambda self: len(self._copies()) == 1)
-    @rule()
-    def draw(self) -> None:
+    @precondition(lambda self: self._files())
+    @rule(data=st.data())
+    def draw(self, data) -> None:
+        rel = data.draw(st.sampled_from(sorted(self._files())))
         self.inks += 1
-        ((rel, data),) = self._copies().items()
-        inked = data + f" ink {self.inks}".encode()
+        inked = self._files()[rel] + f" ink {self.inks}".encode()
         (self.device / rel).write_bytes(inked)
-        self.written.append(inked)
+        if (paper := self._owner().get(rel)) is not None:
+            paper.written.append(inked)
 
-    @precondition(lambda self: len(self._copies()) == 1)
-    @rule()
-    def take_off(self) -> None:
-        ((rel, _),) = self._copies().items()
+    @precondition(lambda self: self._files())
+    @rule(data=st.data())
+    def take_off(self, data) -> None:
+        rel = data.draw(st.sampled_from(sorted(self._files())))
+        paper = self._owner().get(rel)
         (self.device / rel).unlink()
-        self.taken_off = True
-        self.off_minute = self.minute
+        if paper is not None and not paper.requested:
+            # A request not yet acted on brings it back at the next plug-in (R-1.5)
+            paper.taken_off = True
+            paper.off_minute = self.minute
 
     @rule()
     def ask_again(self) -> None:
+        first = self.papers[0]
         with get_connection(self.config) as conn:
-            set_wanted(conn, self.paper, KOBO, False)
-            set_wanted(conn, self.paper, KOBO, True)
+            set_wanted(conn, first.item, KOBO, False)
+            set_wanted(conn, first.item, KOBO, True)
             conn.commit()
-        self.taken_off = False
+        first.taken_off = False
+        first.requested = True
+
+    @precondition(lambda self: len(self.papers) == 1)
+    @rule()
+    def send_same_title(self) -> None:
+        """Another paper of the same title: it may go to the path the first copy used."""
+        self._add(SECOND)
 
     @rule()
     def settle(self) -> None:
         """Two plug-ins with no drawing: the liveness rules hold by then."""
         self._plug_in()
         self._plug_in()
-        copies = self._copies()
-        if not self.taken_off:
+        for paper in self.papers:
+            if paper.taken_off:
+                continue
+            copies = self._copies_of(paper)
             # R-1.4: a paper asked for, with a PDF, is on the Kobo
-            assert len(copies) == 1
+            assert len(copies) == 1, (paper.item, sorted(copies))
             # R-2.2: every annotated state reaches its paper: the copy's bytes are current
-            assert self._current() == next(iter(copies.values()))
+            assert self._current(paper) == next(iter(copies.values()))
 
     # ── Rules after every step ────────────────────────────────────────────────────
 
     @invariant()
-    def at_most_one_copy(self) -> None:
-        if hasattr(self, "device"):  # R-1.3
-            assert len(self._copies()) <= 1, sorted(self._copies())
+    def at_most_one_copy_each(self) -> None:
+        if not hasattr(self, "papers"):
+            return
+        # R-1.3: no file of LeStash's that isn't a paper's current copy
+        assert len(self._files()) <= len(self.papers), sorted(self._files())
+        for paper in self.papers:
+            assert len(self._copies_of(paper)) <= 1
 
     @invariant()
     def nothing_foreign_touched(self) -> None:
@@ -199,22 +252,31 @@ class PlugIns(RuleBasedStateMachine):
     @invariant()
     def taken_off_stays_off(self) -> None:
         # R-1.5: once a plug-in has seen it gone, it stays off until asked for again
-        if getattr(self, "taken_off", False) and self.minute > self.off_minute:
-            assert not self._copies(), sorted(self._copies())
+        for paper in getattr(self, "papers", []):
+            if paper.taken_off and self.minute > paper.off_minute:
+                assert not self._copies_of(paper), sorted(self._copies_of(paper))
 
     @invariant()
-    def versions_follow_the_copy(self) -> None:
-        if not hasattr(self, "paper"):
-            return
-        versions = self._versions()
-        # R-2.1: the clean original is never lost; every state received is kept
-        assert versions[0] == CLEAN
-        assert set(self.received) <= set(versions)
-        # R-2.4: no version without a change
-        assert all(a != b for a, b in zip(versions, versions[1:], strict=False))
-        # R-2.3: versions in the order the copy had them
-        order = {data: n for n, data in enumerate(self.written)}
-        assert [order[v] for v in versions] == sorted(order[v] for v in versions)
+    def versions_follow_each_copy(self) -> None:
+        for paper in getattr(self, "papers", []):
+            versions = self._versions(paper)
+            # R-2.1: the clean original is never lost; every state received is kept
+            assert versions[0] == paper.written[0]
+            assert set(paper.received) <= set(versions)
+            # R-2.4: no version without a change
+            assert all(a != b for a, b in zip(versions, versions[1:], strict=False))
+            # R-2.3: versions in the order the copy had them
+            order = {data: n for n, data in enumerate(paper.written)}
+            assert [order[v] for v in versions] == sorted(order[v] for v in versions)
+
+    @invariant()
+    def taken_off_reads_off(self) -> None:
+        # R-1.5, r4.1: a copy seen gone stops reading as on the Kobo, even after another
+        # paper's copy is put at the same path and imported
+        for paper in getattr(self, "papers", []):
+            if paper.taken_off and self.minute > paper.off_minute:
+                with get_connection(self.config) as conn:
+                    assert not on_kobo(conn, paper.item)
 
     @invariant()
     def no_item_per_mark(self) -> None:

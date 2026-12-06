@@ -30,6 +30,7 @@ from lestash.core.database import get_connection
 from lestash.core.item_places import (
     Wanted,
     asked_for,
+    clear_requests,
     copies_made,
     item_place,
     record_copy,
@@ -259,6 +260,10 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
             if not dry_run:  # a dry run touches nothing, the database included
                 _note_removed(conn, store)
             wanted, problems = to_copy(conn, config, KOBO)
+            if not dry_run:
+                # Requests for copies still there are done with (R-1.5)
+                clear_requests(conn, KOBO, {w.item_id for w in wanted})
+                conn.commit()
             for problem in problems:
                 console.print(f"[yellow]{problem}[/yellow]")
             held = held_on_kobo(store)

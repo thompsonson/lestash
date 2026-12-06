@@ -175,9 +175,9 @@ def link_copies(conn: sqlite3.Connection) -> int:
     """Link each copy of a PDF to it, ``alternate_of``: an item holding its exact bytes,
     or the Kobo book at the path LeStash copied it to.
 
-    A Kobo book copied from a PDF item holds the copied bytes as its first file version
-    when LeStash saw it before it was drawn on. One drawn on first is found by its copy
-    record. Rejected links stay
+    A Kobo book at a path LeStash copied to is linked only by its copy record, whatever
+    its bytes; bytes link only files LeStash didn't copy, such as one sideloaded another
+    way (#473). Rejected links stay
     rejected. Returns how many were added; the caller commits.
     """
     pdfs = conn.execute(
@@ -189,8 +189,18 @@ def link_copies(conn: sqlite3.Connection) -> int:
         if not key:
             continue
         # The item key is the hash's start: a range on the indexed hash finds its copies
+        # A Kobo file at a path LeStash copied to is matched only by its copy record:
+        # drawing changes its bytes, and a path used again holds other items' old bytes
         for copy_id, sha in conn.execute(
-            "SELECT item_id, sha256 FROM item_media WHERE sha256 >= ? AND sha256 < ?",
+            """
+            SELECT m.item_id, m.sha256 FROM item_media m
+            WHERE m.sha256 >= ? AND m.sha256 < ?
+              AND NOT EXISTS (
+                SELECT 1 FROM items b JOIN item_places p
+                  ON p.place = 'kobo' AND p.copied_at IS NOT NULL
+                 AND p.path = json_extract(b.metadata, '$.device_path')
+                WHERE b.id = m.item_id AND b.source_type = 'kobo')
+            """,
             (key, key + "g"),
         ):
             if copy_id != pdf_id and (full is None or sha == full):

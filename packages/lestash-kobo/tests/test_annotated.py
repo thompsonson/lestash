@@ -290,3 +290,32 @@ def test_a_path_used_again_belongs_to_the_new_copy(device, test_db, paper) -> No
         conn.commit()
     assert _cli("copy-files", "--root", str(device)).exit_code == 0
     assert len(_files(device)) == 2
+
+
+def test_a_path_used_again_after_a_clean_copy_links_only_the_new_copy(
+    device, test_db, paper
+) -> None:
+    """Review round 4 (r4.1): the first copy was seen clean, so its bytes stay among the
+    book's files. Only the copy record links a file LeStash copied, so later imports
+    don't link the first paper back."""
+    _plug_in(device, test_db, 1)
+    _plug_in(device, test_db, 2)  # seen clean
+    (device / COPY).unlink()
+    with get_connection(test_db) as conn:
+        set_wanted(conn, paper, KOBO, False)
+        second = add_pdf(
+            conn, test_db, b"%PDF-1.4 sagas, second edition", "Sagas.pdf", extract=False
+        )
+        set_wanted(conn, second.item_id, KOBO, True)
+        conn.commit()
+    for minute in (3, 4, 5):  # seen gone and copied; imported; imported again
+        _plug_in(device, test_db, minute)
+    with get_connection(test_db) as conn:
+        linked = {
+            r[0]
+            for r in conn.execute(
+                "SELECT to_id FROM item_links WHERE kind = 'alternate_of' AND status = 'confirmed'"
+            )
+        }
+        assert linked == {second.item_id}
+        assert not item_place(conn, paper).on

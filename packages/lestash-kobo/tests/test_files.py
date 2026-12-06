@@ -220,6 +220,31 @@ def test_a_copy_taken_off_the_kobo_stays_off_until_sent_again(device, test_db, p
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
 
 
+def test_a_request_before_the_removal_is_seen_returns_the_pdf(device, test_db, paper) -> None:
+    """R-1.5: the request counts, even when LeStash hasn't yet seen the PDF leave."""
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _cli("send", str(paper))  # requested before any plug-in has seen it gone
+    _import(device, test_db, 2)
+    assert _copy(device).exit_code == 0
+    assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
+
+
+def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(
+    device, test_db, paper
+) -> None:
+    """R-1.3, R-1.5: no second copy; a later removal stays off until the next request."""
+    _copy(device)
+    _import(device, test_db, 1)
+    _cli("send", str(paper))
+    _import(device, test_db, 2)
+    assert "Nothing to copy" in _copy(device).output
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _import(device, test_db, 3)
+    assert "Nothing to copy" in _copy(device).output
+
+
 def test_a_failed_copy_leaves_no_part_file(device, test_db, paper, monkeypatch) -> None:
     import lestash_kobo.files_cli as files
 
