@@ -69,9 +69,10 @@ parked, as is any filter on bad titles.
 
 ### Proposed
 
-- The paper's flag, identifiers, year and external links live in the item's metadata;
-  title and principal author in its own fields. All are versioned by `item_history`, with
-  no new table.
+- The paper's flag, identifiers, year and external links live in the item's metadata,
+  and its title in its own field, all versioned by `item_history` as it is. Authors are
+  People in `item_agents`, and history is extended to version them (R-3.10; see the
+  authors decision below). No new table.
 
 ## Files and copies
 
