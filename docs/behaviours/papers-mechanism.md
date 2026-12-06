@@ -68,8 +68,7 @@ Recorded here as the owner makes them, with the owner's words.
 
 - 6 Dec 2026, in session: arXiv imports are papers; the owner marks others in the app,
   including while sharing; details fetched when possible, typed otherwise; one paper,
-  many sources (reworded below: to the owner, a source is an external link). See
-  [papers](papers.md).
+  many sources (superseded below: one source only). See [papers](papers.md).
 - 6 Dec 2026, in session: a paper can be unmarked, though it is not expected; details are
   versioned with the item, and the latest update wins. See [B-2](papers.md#b-2--the-owner-marks-an-item-as-a-paper)
   and [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
@@ -80,5 +79,6 @@ Recorded here as the owner makes them, with the owner's words.
   the paper's LeStash identity. See [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
 - 6 Dec 2026, in session, on how a paper is stored: "I do think that we can just keep it
   as an item with a flag or something like that." That is alternative A under Kind.
-- 6 Dec 2026, in session: a source, to the owner, is an external link; the same paper
-  arriving as two items is parked. See [B-4](papers.md#b-4--a-paper-has-many-external-links).
+- 6 Dec 2026, in session: a source, to the owner, is an external link.
+- 6 Dec 2026, in session, using the glossary's sense of source: a paper has exactly one
+  source; LeStash doesn't merge or link duplicates, which are a data input problem. See [B-4](papers.md#b-4--a-paper-has-many-external-links).

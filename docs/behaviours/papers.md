@@ -110,9 +110,13 @@ link, identifier, details, version, copy.
     with both links.
   - R-4.2 (example): The owner adds Sagas' DOI link to the paper. The paper lists it beside
     any link it had.
-- **Parked:** the same paper arriving as two items, say an arXiv share and then its PDF.
-  The owner, 6 Dec 2026: "if we have the same paper arriving as 2 items, we figure that
-  out as and when that happens."
+- **Assumed:** a paper has exactly one source: the one way it reached LeStash, as the
+  [glossary](../glossary.md) defines source. LeStash doesn't merge or link two items
+  holding the same paper; that is a data input problem, for the owner. The owner, 6 Dec
+  2026, in session: "We don't merge or link or anything like that. That's a data input
+  challenge. We may come back and change the behavior later, but for the moment… we
+  assume there is only ever one source."
+  - R-4.3 (invariant): A paper has exactly one source.
 
 ### B-5 — A paper knows its PDF versions and its copies
 
