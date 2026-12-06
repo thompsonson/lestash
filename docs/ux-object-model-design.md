@@ -796,7 +796,7 @@ Read from the app's code and the live data, not yet walked on a phone:
 | P3 | The edit form changes the title and the text only: no authors, year, identifiers or links. | Flexibility |
 | P4 | Sharing a PDF offers "save as new" or "put under an item": no way to say it's a paper. | Recognition over recall |
 | P5 | A PDF item's page has no link to open its PDF (#469). | Visibility of system status |
-| P6 | Gray's PDF calls itself "Microsoft Word - TheTransactionConcept.doc", by "gray", which is what the Kobo shows. | Match with the real world |
+| P6 | Gray's PDF calls itself "Microsoft Word - TheTransactionConcept.doc", by "gray", which is what the Kobo shows. The first iteration takes it as it is; you correct it. | Match with the real world |
 | P7 | An arXiv paper's authors are People; a PDF paper has none, and an item's `author` text is empty. | Consistency |
 | P8 | History versions the title, author, link, text and metadata, but not People links. | — |
 

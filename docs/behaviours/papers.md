@@ -60,7 +60,8 @@ link, identifier, details, version, copy.
 ### B-3 — A paper's details are extracted, and the owner edits them
 
 - **Observed behaviour:** when an item becomes a paper, LeStash fills what details it can
-  from what the paper arrived with: the arXiv import, or the PDF itself. The owner edits
+  from what the paper arrived with: the arXiv import, or the title and author in the PDF's
+  own document details, as they are. The owner edits
   any detail on the paper's page. LeStash fetches nothing from elsewhere. The details are
   part of the item and versioned with it: the latest update wins, whoever made it, and
   every earlier one stays in the history.
@@ -74,14 +75,15 @@ link, identifier, details, version, copy.
     we version it as well. Add that as part of the actual item to be versioned."
   - "we should have the ability to add a DOI if available but that is not the LeStash ID
     for a paper."
+  - "We'll look later if we want to do some form of intelligent parsing. The first
+    iteration should just take whatever's in the metadata of the shared file."
 - **Mechanism lives in:** [mechanism, Details](papers-mechanism.md#details).
 - **Rules:**
-  - R-3.1 (example): The owner marks "Sagas" as a paper. LeStash fills the title and the
-    authors it can read from the PDF, and any DOI or arXiv id printed on its first page.
-  - R-3.2 (example, negative): The owner marks Gray 1981 as a paper. Its PDF's own title is
-    "Microsoft Word - TheTransactionConcept.doc"; LeStash doesn't take that as the title.
-    The owner types "The Transaction Concept: Virtues and Limitations" and the principal
-    author "Jim Gray".
+  - R-3.1 (example): The owner marks "Sagas" as a paper. LeStash fills the title and author
+    held in the PDF's document details, where there are any.
+  - R-3.2 (example): The owner marks Gray 1981 as a paper. LeStash takes the PDF's own
+    details as they are: "Microsoft Word - TheTransactionConcept.doc", by "gray". The owner
+    edits them to "The Transaction Concept: Virtues and Limitations", by "Jim Gray".
   - R-3.3 (example, negative): LeStash finds nothing in the PDF. The item is a paper all the
     same, with the details it had.
   - R-3.4 (invariant): Every change to a paper's details, by the owner or by LeStash, is a
@@ -97,7 +99,10 @@ link, identifier, details, version, copy.
 - **Open:**
   - Are a paper's authors People, as an arXiv paper's are today, or names kept in its
     details? People links are not versioned by the item's history (see the mechanism).
-- **Parked:** fetching details from a DOI, an arXiv id or a title search.
+- **Parked:**
+  - Fetching details from a DOI, an arXiv id or a title search.
+  - Reading details from the PDF's text, such as the title on its first page, a printed
+    DOI, or rejecting titles like "Microsoft Word - …".
 
 ### B-4 — A paper has many external links
 

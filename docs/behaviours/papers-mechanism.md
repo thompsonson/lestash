@@ -50,13 +50,13 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
   - For: R-3.4 holds with no change to history.
   - Against: arXiv papers would hold authors two ways, and an author has no page.
 
-### Extraction, in order
+### Extraction, first iteration
 
 1. The arXiv import, for an arXiv paper: already done.
-2. The PDF's first page: the largest text near the top as the title, the lines under it as
-   authors, and any DOI or arXiv id printed on the page.
-3. The PDF's document details, only where they look real: not a file name or "Microsoft
-   Word - …".
+2. The PDF's document details, title and author, as they are.
+
+Reading the PDF's text (its first page's title, authors, a printed DOI or arXiv id) is
+parked, as is any filter on bad titles.
 
 ## External links
 
@@ -101,3 +101,5 @@ Recorded here as the owner makes them, with the owner's words.
   source; LeStash doesn't merge or link duplicates, which are a data input problem. See [B-4](papers.md#b-4--a-paper-has-many-external-links).
 - 6 Dec 2026, in session: no fetching for now; details are extracted from what the paper
   arrived with, and the owner edits them. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
+- 6 Dec 2026, in session: the first iteration takes the PDF's own details as they are;
+  reading the PDF's text is parked. See [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
