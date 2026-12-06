@@ -186,3 +186,8 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session, on how notes are kept: the paper's PDF is the latest annotated
   version, with the clean original kept; single marks are not extracted, and the existing
   mark items are removed. See [B-2](kobo-reading.md#b-2--the-papers-pdf-is-the-latest-annotated-version).
+- 6 Dec 2026, in session: matching by the copy record (alternative A under Matching) and
+  waiting for the import before writing (alternative A under Order). With the plug-in's
+  steps one after another, nothing left runs at once, so no formal model: the rules are
+  checked by tests over sequences of plug-ins and drawing. The owner: "Go with your
+  recommendation, document it and continue."

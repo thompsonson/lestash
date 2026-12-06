@@ -48,7 +48,8 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
   exactly one copy of it, whatever the owner drew on it.
 - **Settled in:** `evolving`.
 - **Mechanism lives in:** [mechanism, Copying](kobo-reading-mechanism.md#copying) and
-  [Collections](kobo-reading-mechanism.md#collections).
+  [Collections](kobo-reading-mechanism.md#collections). Matching by the copy record and
+  waiting for the import, as decided 6 Dec 2026 (mechanism, Decisions).
 - **Rules:**
   - R-1.1 (example): The owner shows "Saga reading set", with three papers, and plugs the
     Kobo in. After the eject, the three papers are on the Kobo. At the next plug-in, the Kobo
