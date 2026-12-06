@@ -17,8 +17,8 @@ function koboPanel(detail) {
   const shown = !!(k && k.shown);
   let status;
   if (!k) status = 'Not on the Kobo.';
-  else if (!shown) status = k.waiting ? 'Taken off the Kobo at the next plug-in.' : 'Not on the Kobo.';
-  else status = k.status + (k.waiting ? ' (at the next plug-in)' : '');
+  else if (!shown) status = k.list_changes ? 'Taken off the Kobo at the next plug-in.' : 'Not on the Kobo.';
+  else status = k.status;  // says what is to copy, copied and on the Kobo (#468)
   const when = k && k.last_written ? ` Last written ${escHtml(dateText(utc(k.last_written)))}.` : '';
   const error = k && k.error ? `<div class="collection-kobo-error">${escHtml(k.error)}</div>` : '';
   return `
