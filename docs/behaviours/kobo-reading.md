@@ -34,17 +34,8 @@ anything. It's something we do in Listash."
 
 ## Terms
 
-- **Paper:** an item of kind `paper`, as in [Papers](papers.md).
-- **Copy:** a paper's PDF as LeStash put it on the Kobo.
-- **Book:** the Kobo's entry for a file in its library; in LeStash, a `kobo` item.
-- **Annotated state:** the bytes of a copy at one snapshot, after the owner drew on it.
-- **Version:** one of a paper's PDFs in LeStash: the clean original, then each annotated
-  state in turn.
-- **Plug-in:** the owner connects the Kobo; LeStash works on it, then ejects it.
-- **Eject:** the Kobo leaves USB mode, saves its own database and imports new files.
-- **Sync:** LeStash's import of one plug-in's snapshot, its annotated states and its Jelu
-  update.
-- **Shown collection:** a LeStash collection the owner has switched on for the Kobo.
+The terms are in the [glossary](../glossary.md): paper, copy, Kobo book, annotated state,
+PDF version, plug-in, eject, snapshot, sync, shown collection.
 
 ## Behaviours
 

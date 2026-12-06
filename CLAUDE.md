@@ -79,6 +79,7 @@ Run as `uv run lestash <group> <command>` from the main checkout; `--help` on an
 
 ## Documentation
 
+- [`docs/glossary.md`](docs/glossary.md) — the terms the documents use, such as paper, external link, source, copy and plug-in
 - [`docs/api.md`](docs/api.md) — REST API reference (all endpoints)
 - [`docs/backups.md`](docs/backups.md) — database backups: commands, schedule, sysbak excludes, restore
 - [`docs/markdown-notes-schema.md`](docs/markdown-notes-schema.md) — frontmatter a markdown notes repository uses for LeStash to import it

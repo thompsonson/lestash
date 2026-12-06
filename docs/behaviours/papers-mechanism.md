@@ -18,8 +18,8 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
 
 ### Alternatives
 
-- **A. A kind the owner sets, read by the rule.** The owner's mark is stored on the item,
-  and `KIND_SQL` returns `paper` when it is set, before the source rule.
+- **A. A flag on the item, read by the kind rule.** The owner's mark is a flag in the
+  item's metadata, and `KIND_SQL` returns `paper` when it is set, before the source rule.
   - For: one place still decides the kind; listings and their index are unchanged.
   - Against: a migration, as the rule changes.
 - **B. A papers table beside items.** A paper is a row naming its item.
@@ -41,19 +41,19 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
 - **Where the owner's edits live:** in the item's fields, with the item's history showing
   each change.
 
-## Sources
+## External links
 
-- Two arrivals of one work are two items. `item_links` kind `alternate_of` links a Kobo
-  copy to its document by bytes; nothing links an arXiv item to a PDF of it.
+- An item has one `url`. An arXiv item's link is its abstract page; a PDF from `pdf add`
+  has none.
+- Every change to an item saves its old title, author, `url`, content and metadata in
+  `item_history`. So details and links kept in the item's fields and metadata are
+  versioned already.
 
-### Alternatives
+### Proposed
 
-- **A. One paper item; each source linked to it** (`alternate_of`).
-  - For: nothing is merged or lost.
-  - Against: each source is still an item in the Library unless hidden.
-- **B. Merge the sources into one item.**
-  - For: one item, as the owner sees it.
-  - Against: a merge must carry every file, link and history row across.
+- The paper's flag, identifiers, year and external links live in the item's metadata;
+  title and principal author in its own fields. All are versioned by `item_history`, with
+  no new table.
 
 ## Files and copies
 
@@ -68,12 +68,17 @@ Recorded here as the owner makes them, with the owner's words.
 
 - 6 Dec 2026, in session: arXiv imports are papers; the owner marks others in the app,
   including while sharing; details fetched when possible, typed otherwise; one paper,
-  many sources. See [papers](papers.md).
+  many sources (reworded below: to the owner, a source is an external link). See
+  [papers](papers.md).
 - 6 Dec 2026, in session: a paper can be unmarked, though it is not expected; details are
   versioned with the item, and the latest update wins. See [B-2](papers.md#b-2--the-owner-marks-an-item-as-a-paper)
   and [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
 - 6 Dec 2026, in session: a paper has many external links, no single published one; a
-  preprint and its published version are one paper. See [B-4](papers.md#b-4--one-paper-many-sources).
+  preprint and its published version are one paper. See [B-4](papers.md#b-4--a-paper-has-many-external-links).
 - 6 Dec 2026, in session: an identifier is an optional detail, taken from the import, the
   shared link or the PDF, suggested by a title search, or added by the owner; it is never
   the paper's LeStash identity. See [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
+- 6 Dec 2026, in session, on how a paper is stored: "I do think that we can just keep it
+  as an item with a flag or something like that." That is alternative A under Kind.
+- 6 Dec 2026, in session: a source, to the owner, is an external link; the same paper
+  arriving as two items is parked. See [B-4](papers.md#b-4--a-paper-has-many-external-links).

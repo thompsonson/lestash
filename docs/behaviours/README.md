@@ -1,6 +1,7 @@
 # Behaviours
 
 What LeStash must do, in plain English and with no mechanism, one file per capability.
+Terms are defined in the [glossary](../glossary.md).
 A behaviour is the baseline: a mechanism that drifts from it is re-aligned; the behaviour
 is not changed to fit the mechanism.
 
