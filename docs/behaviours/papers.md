@@ -7,7 +7,7 @@ owner settles it.
 
 The owner reads papers: arXiv preprints, and published papers kept as PDFs. LeStash has a
 `paper` kind, but only for arXiv items: a PDF of a paper added any other way is a
-`document`, with no authors and no published link. The same work can arrive twice, as an
+`document`, with no authors and no external links. The same work can arrive twice, as an
 arXiv share and as a PDF, and becomes two items.
 
 It matters because the paper is what the owner thinks about. Its details are what the
@@ -22,7 +22,8 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
 - **Paper:** an item of kind `paper`: one scholarly work, however it reached LeStash.
 - **Source:** one way the paper reached LeStash: an arXiv import, a PDF added or shared,
   a link.
-- **Details:** a paper's title, authors with a principal author, and published link. Owned
+- **Details:** a paper's title, authors with a principal author, and external links
+  (arXiv, a DOI, a publisher's page; there is no single published link). Owned
   by LeStash (see [Who owns what](kobo-reading.md#who-owns-what)).
 - **Identifier:** an arXiv id or a DOI.
 - **Mark as a paper:** the owner says an item is a paper.
@@ -95,9 +96,14 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
 
 - **Observed behaviour:** the same work reaching LeStash more than once, say as an arXiv
   share and as a PDF, is one paper, which lists each of its sources.
-- **Done when:** a paper's page lists its sources, and the Library lists the work once.
-- **Settled in:** the owner, 6 Dec 2026, in session: "And yes, we can have one paper with
-  many sources."
+- **Done when:** a paper's page lists its sources and all its external links, and the
+  Library lists the work once.
+- **Settled in:** the owner, 6 Dec 2026, in session:
+  - "And yes, we can have one paper with many sources."
+  - "there isn't a single publish link, there will be multiples"
+  - "we don't differentiate between preprint and published here. This is just about, you
+    know, tracking papers that are interesting for me and my notes on them and their
+    external sources."
 - **Mechanism lives in:** [mechanism, Sources](papers-mechanism.md#sources).
 - **Rules:**
   - R-4.1 (example): The owner shares SagaLLM from arXiv, then adds its PDF. LeStash shows
@@ -105,9 +111,10 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
   - R-4.2 (invariant): Two papers never share an identifier.
   - R-4.3 (safety): Joining two sources into one paper loses none of either's files, links,
     notes or history.
+  - R-4.4 (example): SagaLLM's arXiv preprint and its published version are one paper, with
+    both links.
 - **Open:**
   - Sources with no identifier: does the owner join them by hand?
-  - Is a preprint and its published version one paper, or two linked papers?
 
 ### B-5 — A paper knows its PDF versions and its copies
 

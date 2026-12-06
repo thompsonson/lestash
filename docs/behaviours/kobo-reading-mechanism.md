@@ -74,7 +74,7 @@ The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
 - LeStash writes nothing into a copy: Gray's PDF still says "Microsoft Word -
   TheTransactionConcept.doc", by "gray".
 - An item has a title and an `author` field, but `pdf add` fills neither from the paper,
-  and leaves `url` empty, so there is no published link.
+  and leaves `url` empty, so there is no external link.
 
 ## Jelu
 

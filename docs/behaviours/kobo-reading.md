@@ -24,7 +24,7 @@ Decided by the owner, 6 Dec 2026, in session.
 
 | Data | Owner | LeStash's part |
 |---|---|---|
-| A paper's details: title, principal author, published link | LeStash | holds and edits them |
+| A paper's details: title, principal author, external links | LeStash | holds and edits them |
 | Annotations | the Kobo | keeps every annotated state it receives |
 | Reading status | the Kobo | passes it on to Jelu |
 | Reading status, tracked | Jelu, when it is available | none: it does not store it |
@@ -124,7 +124,7 @@ anything. It's something we do in Listash."
 - **Observed behaviour:** the owner sets a paper's title, principal author and published
   link in LeStash. The Kobo lists the paper by that title and author.
 - **Done when:** the Kobo's library shows each paper by its LeStash title and principal
-  author; the paper's page in LeStash shows its own PDF and its published link.
+  author; the paper's page in LeStash shows its own PDF and its external links.
 - **Settled in:** `evolving`.
 - **Mechanism lives in:** [mechanism, Paper details](kobo-reading-mechanism.md#paper-details).
 - **Rules:**

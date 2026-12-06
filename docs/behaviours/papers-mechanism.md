@@ -72,3 +72,5 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session: a paper can be unmarked, though it is not expected; details are
   versioned with the item, and the latest update wins. See [B-2](papers.md#b-2--the-owner-marks-an-item-as-a-paper)
   and [B-3](papers.md#b-3--a-papers-details-are-fetched-when-possible-typed-otherwise).
+- 6 Dec 2026, in session: a paper has many external links, no single published one; a
+  preprint and its published version are one paper. See [B-4](papers.md#b-4--one-paper-many-sources).
