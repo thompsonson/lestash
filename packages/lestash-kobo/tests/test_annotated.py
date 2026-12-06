@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from lestash.core.collections import KOBO, add_item, kobo_books, set_shown
 from lestash.core.database import get_connection
-from lestash.core.item_places import pdf_of, set_wanted
+from lestash.core.item_places import item_place, pdf_of, set_wanted
 from lestash.core.pdfs import add_pdf
 from lestash.core.sync import SyncStore
 from lestash_kobo import KoboSource
@@ -283,3 +283,10 @@ def test_a_path_used_again_belongs_to_the_new_copy(device, test_db, paper) -> No
             b"%PDF-1.4 sagas, second edition, with ink",
         ]
         assert _versions(conn, paper) == [CLEAN, INKED]
+        # r3.1: the first paper no longer reads as on the Kobo, and asked for again it is
+        # copied again, beside the second edition
+        assert not item_place(conn, paper).on
+        set_wanted(conn, paper, KOBO, True)
+        conn.commit()
+    assert _cli("copy-files", "--root", str(device)).exit_code == 0
+    assert len(_files(device)) == 2

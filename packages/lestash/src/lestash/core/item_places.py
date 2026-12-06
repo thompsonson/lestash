@@ -64,10 +64,28 @@ def set_wanted(conn: sqlite3.Connection, item_id: int, place: str, wanted: bool)
 
 
 def record_removed(conn: sqlite3.Connection, item_id: int, place: str, when: str) -> None:
-    """Record that a snapshot after the copy no longer held it. The caller commits."""
+    """Record that a snapshot after the copy no longer held it. The caller commits.
+
+    The link LeStash made between the item and the book at the copy's path goes too:
+    the Kobo knows a book by its path, so a later file there, such as another item of
+    the same title, is that book again, and the item must not read as on the Kobo
+    through it (#473, review r3.1). A link you made or rejected stays.
+    """
     conn.execute(
         "UPDATE item_places SET removed_at = ? WHERE item_id = ? AND place = ?",
         (when, item_id, place),
+    )
+    conn.execute(
+        """
+        DELETE FROM item_links WHERE kind = 'alternate_of' AND origin LIKE 'linker:%'
+          AND status = 'confirmed'
+          AND to_id = :item AND from_id IN (
+            SELECT b.id FROM items b JOIN item_places p
+              ON p.item_id = :item AND p.place = :place
+             AND json_extract(b.metadata, '$.device_path') = p.path
+            WHERE b.source_type = 'kobo')
+        """,
+        {"item": item_id, "place": place},
     )
 
 
