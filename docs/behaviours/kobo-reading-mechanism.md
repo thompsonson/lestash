@@ -1,0 +1,176 @@
+# Reading on the Kobo: mechanism
+
+How LeStash does [the behaviours](kobo-reading.md) today, where that breaks them, and the
+alternatives for each fix. **No alternative is chosen here:** the owner chooses, and the
+choice is recorded under its section, then modelled in atomicguard before any code.
+
+As read on 6 Dec 2026, at `origin/main` 0ae7321, with the Kobo units in `deploy/`.
+
+## A plug-in, step by step
+
+The udev rule `deploy/99-lestash-kobo.rules` starts `lestash-kobo.service` when the
+Kobo's storage appears. Its steps run in order:
+
+| # | Step | Reads | Changes |
+|---|---|---|---|
+| 1 | Mount the Kobo read-only | | |
+| 2 | `kobo snapshot`: copy the Kobo into the snapshot store | the Kobo | the store |
+| 3 | Start the sync, **without waiting** (`--no-block`) | | |
+| 4 | Unmount | | |
+| 5 | `kobo write-collections --mount`: write the shown collections | the newest snapshot's database; LeStash's links | the Kobo's database |
+| 6 | `kobo copy-files --mount`: copy each paper asked for | LeStash's links and copy records | files in `LeStash/` on the Kobo |
+| 7 | `kobo eject` | | the Kobo imports new files and saves its database |
+
+The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
+
+| # | Step | Changes |
+|---|---|---|
+| S1 | `sources sync kobo`: import the snapshot as books; then link copies (`link_copies`) | `kobo` items; `alternate_of` links |
+| S2 | `kobo extract-notes`: read each new annotated state | notes, `annotated` activities |
+| S3 | `kobo push-jelu --apply`: send reading status; its failure is ignored | Jelu |
+
+## Matching a copy to its paper
+
+- A book is linked `alternate_of` its paper when the book holds the paper's exact bytes
+  (`link_copies`, `core/pdfs.py`).
+- It compares the book's **first file version**: the bytes the first snapshot to see the
+  file recorded. The docstring's reasoning: a copy's first version is the copied bytes, so
+  the link survives notes drawn later.
+- The copy record (`item_places`: path, SHA-256, `copied_at`) is not used for matching.
+- `copy-files` treats a paper as on the Kobo when it is linked to a book still there, or
+  when a file with its exact bytes is there.
+
+## Notes
+
+- Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
+  the book's PDF (`notes.py`).
+- Notes become children of the **book**. The `annotated` activity names the book's
+  `alternate_of` paper, when it has one.
+- States are read in order, and each note is matched across states, so a later state adds
+  only new notes; an erased one is kept, marked.
+
+## Copying
+
+- A copy goes to `LeStash/<title>.pdf`, named from the paper's title. If that name is
+  taken by other bytes, the name gets the hash's start: `<title> (d1ea5a8e).pdf`.
+- A file on the Kobo is never overwritten or deleted. A copy counts once its SHA-256 is
+  read back and matches.
+
+## Collections
+
+- A collection lists only books LeStash has linked to its papers (`kobo_books`).
+- The write uses the newest snapshot's database, and refuses when that database looks
+  stale: the Kobo holds files it doesn't list.
+- The Kobo imports a new file only on eject, so a book copied at step 6 has no entry in
+  its database until then.
+
+## Paper details
+
+- The Kobo lists a PDF by the title and author inside the file, and keeps them by file
+  path.
+- LeStash writes nothing into a copy: Gray's PDF still says "Microsoft Word -
+  TheTransactionConcept.doc", by "gray".
+- An item has a title and an `author` field, but `pdf add` fills neither from the paper,
+  and leaves `url` empty, so there is no published link.
+
+## Jelu
+
+- `push-jelu` sends "reading" and "finished", moving a status only forward.
+- It sends only books: a title with an ISBN, one already in Jelu, or one asked for by item
+  id. A paper has no ISBN, so it is left out unless it is already in Jelu.
+- Its failure is ignored, so the import and the notes complete (S3 runs last).
+
+## Status
+
+- A collection's status counts on the Kobo, list changes, to copy and copied (#468, PR
+  #470). A paper's own status is `ItemPlace.text()`.
+
+## Where it breaks the behaviours
+
+### 1. An annotated copy is lost and copied again (breaks R-1.3, R-1.6, R-2.2, R-2.4)
+
+What happened on 6 Dec 2026 (times UTC):
+
+1. **06:04**, plug-in 1. Step 2 snapshots the Kobo: no Saga copy there yet. Step 6 copies
+   the three papers. Step 7 ejects; the Kobo imports them.
+2. The owner reads Gray to the end, drawing 110 notes, and draws 5 on Garcia-Molina 1983.
+3. **07:08**, plug-in 2. Step 2's snapshot is the first to see the three files. Its first
+   version of Gray and of Garcia-Molina 1983 is already annotated, so the bytes differ from
+   the copies. Only Sagas, not drawn on, matches.
+4. Steps 5 and 6 run before S1 has linked even Sagas (bug 2). Step 6 finds no linked book,
+   and no file with the copied bytes, for Gray and Garcia-Molina 1983. It copies both
+   again, to `… (d1ea5a8e).pdf` and `… (80f08490).pdf`.
+5. S2 reads the notes onto the two unlinked books, 114552 and 114553, not the papers.
+
+The cause: matching assumes LeStash sees a copy on the Kobo before the owner draws on it.
+A copy made after the snapshot, and drawn on before the next one, is never seen unchanged.
+
+### 2. The collection is written before the import that links its books (breaks R-1.1)
+
+Step 3 starts the sync without waiting, so steps 5 and 6 run on links from the plug-in
+before. On 6 Dec, step 5 wrote "Saga reading set" with 0 books at 07:08:56; S1 linked
+Sagas at 07:09:01.
+
+## Alternatives
+
+### Matching a copy to its paper
+
+- **A. Match by the copy record.** LeStash records the path and bytes of each copy it
+  makes. The first book seen at that path is that paper's copy, whatever its bytes.
+  - For: works however soon the owner draws; uses what LeStash already records.
+  - Against: a file the owner moves or renames on the Kobo is a new book; to look at.
+- **B. Snapshot again after copying, before the eject.** LeStash sees each copy unchanged,
+  so byte matching works as designed.
+  - For: no change to matching.
+  - Against: the Kobo hasn't imported the file yet, so the second snapshot shows a file
+    with no book entry; and a copy changed by B-3's details needs the same care.
+- **C. Match by content.** Compare the text, which notes don't change.
+  - For: survives renames.
+  - Against: inexact; two versions of a paper look alike.
+
+### The order of a plug-in
+
+- **A. Wait for the import before writing.** Step 3 runs S1 to the end before steps 5
+  and 6; S2 and S3 can still run after.
+  - For: steps 5 and 6 see this plug-in's links.
+  - Against: the Kobo stays connected longer; a slow import delays the eject.
+- **B. Also list a copy in its collection the moment it is copied.** The Kobo names a
+  book by its path, which LeStash chooses, so step 5 could list a copy made in step 6.
+  - For: one plug-in (R-1.1).
+  - Against: the database has no entry for the file until the eject; the stale check
+    refuses such a write today, and what the Kobo does with the entry is unknown.
+- **C. Keep two plug-ins, and say so.** The status line says "copied, imported when you
+  eject", then the collection fills at the next plug-in.
+  - For: no change to the Kobo's database rules.
+  - Against: R-1.1 becomes two plug-ins.
+
+### Paper details
+
+- **A. LeStash writes its details into each copy it makes,** and records the copy's
+  bytes, so matching (A) still finds it.
+  - For: the Kobo reads the PDF's own fields.
+  - Against: a copy already on the Kobo keeps its old details unless copied again under a
+    new path (B-3, open).
+- **B. LeStash writes the details into the Kobo's database** at the collection write.
+  - For: no change to the file.
+  - Against: the Kobo may replace them from the file when it re-reads it.
+
+### Duplicates already on the Kobo
+
+LeStash never deletes a file on the Kobo (R-1.2). The two duplicates of 6 Dec are the
+owner's to remove; once matching is fixed, LeStash must not copy them back (R-1.5).
+
+### Papers and Jelu
+
+- **A. Send every paper the owner reads,** creating it in Jelu by title and author.
+- **B. Send only papers already in Jelu,** as now.
+
+## Decisions
+
+Recorded here as the owner makes them, with the owner's words.
+
+- 6 Dec 2026, in session: who owns what, and Jelu updated at sync only. See
+  [Who owns what](kobo-reading.md#who-owns-what) and [B-4](kobo-reading.md#b-4--reading-status-reaches-jelu-when-jelu-is-up).
+- 6 Dec 2026, in session, on the order of a plug-in: "The book should be copied before a
+  collection, and I think so at least, and that's why I say I want to analyse it, just in
+  case that creates another issue elsewhere." Not yet settled.
