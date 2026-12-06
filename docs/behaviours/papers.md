@@ -47,6 +47,8 @@ link, identifier, details, version, copy.
 - **Settled in:** the owner, 6 Dec 2026, in session: "otherwise I mark them via the Stash
   UI. When sharing, it would be good to have the ability to mark it as a paper there".
 - **Mechanism lives in:** [mechanism, Kind](papers-mechanism.md#kind).
+- **Parked:** unmarking a paper. The owner, 6 Dec 2026: "technically you could unmark a
+  paper, but I don't think you'd want to", then "We don't need that feature right now."
 - **Rules:**
   - R-2.1 (example): The owner opens "Sagas", a PDF added from a folder, and marks it as a
     paper. It is listed under Papers.
@@ -54,8 +56,6 @@ link, identifier, details, version, copy.
     paper on the share screen. It arrives as a paper.
   - R-2.3 (safety): Marking an item as a paper loses none of its files, links, notes or
     history.
-  - R-2.4 (example): The owner can unmark a paper, though it is not expected. The owner,
-    6 Dec 2026: "technically you could unmark a paper, but I don't think you'd want to."
 
 ### B-3 — A paper's details are extracted, and the owner edits them
 

@@ -86,7 +86,7 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session: arXiv imports are papers; the owner marks others in the app,
   including while sharing; details fetched when possible, typed otherwise; one paper,
   many sources (superseded below: one source only). See [papers](papers.md).
-- 6 Dec 2026, in session: a paper can be unmarked, though it is not expected; details are
+- 6 Dec 2026, in session: a paper can be unmarked, though it is not expected (parked below); details are
   versioned with the item, and the latest update wins. See [B-2](papers.md#b-2--the-owner-marks-an-item-as-a-paper)
   and [B-3](papers.md#b-3--a-papers-details-are-extracted-and-the-owner-edits-them).
 - 6 Dec 2026, in session: a paper has many external links, no single published one; a
@@ -106,3 +106,4 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session, on authors: "Authors let's create people." Alternative A under
   Details: authors are People in `item_agents`, and the item's history is extended to
   version author links (R-3.10).
+- 6 Dec 2026, in session: unmarking is parked: "We don't need that feature right now."

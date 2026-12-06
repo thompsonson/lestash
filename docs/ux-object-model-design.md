@@ -823,7 +823,7 @@ Read from the app's code and the live data, not yet walked on a phone:
 | Action | Where | Now |
 |---|---|---|
 | Mark as a paper | item page, More; the share screen for a PDF or a link | ✗ |
-| Unmark | paper page, More | ✗ |
+| Unmark | parked: "We don't need that feature right now." | — |
 | Edit details: title, authors in order, year, identifiers, external links | paper page, Edit; one form | title only |
 | Add an external link, or a DOI | paper page, in the links list | ✗ |
 | Extract details again | paper page, More; asks before replacing what you typed | ✗ |
@@ -861,7 +861,10 @@ Tasks, on the phone then the desktop:
 5. Open a paper's current PDF, then its clean original.
 6. Find all your papers by one author.
 
-### Decided before mock-ups
+### Decided
+
+- **Mock-ups** (step 2) shown on a private review page, 6 Dec 2026. The owner on "Mark as
+  a paper", first in an item's More menu: "I like where you put" it. Unmarking is parked.
 
 - Authors are People, linked in order; a change to them is in the paper's history. The
   owner, 6 Dec 2026: "Authors let's create people." See
