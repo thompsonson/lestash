@@ -59,19 +59,22 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
     paper on the share screen. It arrives as a paper.
   - R-2.3 (safety): Marking an item as a paper loses none of its files, links, notes or
     history.
-- **Open:**
-  - Can the owner unmark a paper? And can an arXiv item be unmarked?
+  - R-2.4 (example): The owner can unmark a paper, though it is not expected. The owner,
+    6 Dec 2026: "technically you could unmark a paper, but I don't think you'd want to."
 
 ### B-3 — A paper's details are fetched when possible, typed otherwise
 
 - **Observed behaviour:** when a paper has an identifier, LeStash fills its details from
   it. When it has none, or the fetch finds nothing, the owner types them. The owner can
-  edit the details either way.
+  edit the details either way. The details are part of the item and versioned with it:
+  the latest update wins, whoever made it, and every earlier one stays in the history.
 - **Done when:** the paper's page shows its title, authors, principal author and published
   link, and lets the owner edit each.
-- **Settled in:** the owner, 6 Dec 2026, in session: "have automated metadata if possible.
-  You know, it might be that it isn't possible and I have to manually add it. That's
-  fine."
+- **Settled in:** the owner, 6 Dec 2026, in session:
+  - "have automated metadata if possible. You know, it might be that it isn't possible and
+    I have to manually add it. That's fine."
+  - "You should be able to edit the details, definitely. I'd say whoever updates wins, but
+    we version it as well. Add that as part of the actual item to be versioned."
 - **Mechanism lives in:** [mechanism, Details](papers-mechanism.md#details).
 - **Rules:**
   - R-3.1 (example): The owner marks Garcia-Molina & Salem 1987 as a paper and gives its
@@ -81,10 +84,12 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
     author "Jim Gray".
   - R-3.3 (example, negative): The fetch fails. The paper is still a paper, with the details
     it had.
+  - R-3.4 (invariant): Every change to a paper's details, by the owner or by a fetch, is a
+    new version of the item; the latest is current.
+  - R-3.5 (example): The owner corrects the principal author, then a fetch changes it back.
+    The fetched value is current, and the owner's correction is in the history.
 - **Open:**
-  - A fetch after the owner edited a detail: does the owner's edit always win? Proposed:
-    yes.
-  - Where the identifier comes from: typed by the owner, read from the PDF, or both.
+  - Where the identifier comes from.
 
 ### B-4 — One paper, many sources
 
@@ -102,7 +107,7 @@ The owner, 6 Dec 2026, in session: "So we almost have a type that is paper."
     notes or history.
 - **Open:**
   - Sources with no identifier: does the owner join them by hand?
-  - Which source's details win when they differ?
+  - Is a preprint and its published version one paper, or two linked papers?
 
 ### B-5 — A paper knows its PDF versions and its copies
 
