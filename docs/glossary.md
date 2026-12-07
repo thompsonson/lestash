@@ -36,9 +36,7 @@ these words in these senses; a new term is added here first.
 - **Kobo book:** the Kobo's entry for a file in its library; in LeStash, an item from the
   `kobo` source, of kind `book`.
 - **Send:** ask for an item on the Kobo: `lestash kobo send`, or the item page's "Send to
-  the Kobo" switch. Its PDF is copied at the next plug-in, unless a copy is already there
-  or it has no PDF. Sending a PDF that was removed
-  from the Kobo is the request that returns it (R-1.5).
+  the Kobo" switch. When its PDF is copied is in [Reading on the Kobo](behaviours/kobo-reading.md), B-1.
 - **Unsend:** stop asking for an item on the Kobo: `lestash kobo unsend`, or that switch
   off. A copy already on the Kobo stays; LeStash never deletes a file there.
 - **Annotated state:** the bytes of a copy at one snapshot, after the owner drew on it.
