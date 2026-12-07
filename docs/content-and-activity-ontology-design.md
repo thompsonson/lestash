@@ -1029,6 +1029,7 @@ lives in `docs/models/papers/`.
   its DOI, is a stub holding the address and identifier, linked to the paper
   `alternate_of`: the same paper in another place. A preprint and its published version
   are one paper with two such links. A stub is not a source: a paper keeps one source.
+  Open: whether an import fills in such a stub, as it fills in other stubs (#476).
 - **Authors are People,** in `item_agents` with role `author` and a position, as arXiv
   papers are now.
 - **History covers authors and links.** `item_history` saves an item's title, author,
@@ -1039,7 +1040,7 @@ lives in `docs/models/papers/`.
 
 ```sql
 ALTER TABLE item_history ADD COLUMN agents_old TEXT;  -- JSON: [{person_id, role, position}]
-ALTER TABLE item_history ADD COLUMN links_old TEXT;   -- JSON: [{kind, to_id}], external links
+ALTER TABLE item_history ADD COLUMN links_old TEXT;   -- JSON: [{kind, item_id}], the far end, external links
 ```
 
 - **PDF versions:** a paper's PDF versions, from the clean original to the latest

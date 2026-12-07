@@ -78,7 +78,8 @@ parked, as is any filter on bad titles.
 - The paper's flag, identifiers and year live in its metadata, and its title in its own
   field, versioned by `item_history` as it is. Authors are People in `item_agents`.
 - An arXiv paper's `url` becomes a stub link too, so every paper keeps its links one way:
-  a backfill migration.
+  a backfill migration. Open: an arXiv paper's stub would hold the paper's own
+  identifier, and the ontology fills in a stub when that identifier is imported (#476).
 
 ## History
 
@@ -89,7 +90,8 @@ parked, as is any filter on bad titles.
 - Intentions already solve this: `intention_history` saves the whole old record, links
   included, as JSON, before each change.
 - **Proposed:** each `item_history` row also saves the item's authors in order
-  (`agents_old`) and its external links (`links_old`), as JSON. A change to the authors or
+  (`agents_old`) and its external links (`links_old`: each link's kind and its far end,
+  since `alternate_of` is stored either way round), as JSON. A change to the authors or
   links alone saves a row too (R-3.4, R-3.10).
 
 ## Files and copies

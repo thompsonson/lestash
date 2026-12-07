@@ -2,7 +2,8 @@
 
 How LeStash does [the behaviours](kobo-reading.md) today, where that breaks them, and the
 alternatives for each fix. **No alternative is chosen here:** the owner chooses, and the
-choice is recorded under its section, then modelled in atomicguard before any code.
+choice is recorded under its section, then modelled, in `docs/models/<capability>/`, before any code
+(see the [README](README.md), step 4).
 
 As read on 6 Dec 2026, at `origin/main` 0ae7321, with the Kobo units in `deploy/`.
 
