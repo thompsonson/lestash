@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from lestash.core.collections import KOBO, add_item, kobo_books, set_shown
+from lestash.core.collections import KOBO, add_item, kobo_books, kobo_status, set_shown
 from lestash.core.database import get_connection
 from lestash.core.item_places import item_place, on_kobo, set_wanted
 from lestash.core.pdfs import add_pdf, link_revision
@@ -343,3 +343,69 @@ def test_sending_twice_keeps_the_copy_record(device, test_db, paper) -> None:
     _cli("send", str(paper))  # already asked for: nothing forgotten
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).copied_at
+
+
+def test_a_collection_counts_its_pdfs_to_copy_then_copied_then_on_the_kobo(device, test_db) -> None:
+    item = _pdf(test_db, b"%PDF-1.4 sagas", "Sagas.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Saga reading set')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+
+    def status():
+        with get_connection(test_db) as conn:
+            st = kobo_status(conn, cid, test_db)
+        assert st is not None
+        return st.on_kobo, st.to_copy, st.copied, st.text()
+
+    assert status() == (0, 1, 0, "0 on the Kobo · 1 to copy at the next plug-in")
+    _copy(device)  # 0 to copy as soon as the copy is made (#468)
+    assert status() == (0, 0, 1, "0 on the Kobo · 1 copied, imported when you eject")
+    _import(device, test_db, 1)  # linked: it now counts on the Kobo once the list is written
+    assert status()[1:3] == (0, 0)
+
+
+def test_a_pdf_whose_file_is_lost_is_not_counted_to_copy(device, test_db) -> None:
+    """The plug-in can't copy it, so the count would never go down (#468 review r1.1)."""
+    from lestash.core.item_places import pdf_of
+
+    item = _pdf(test_db, b"%PDF-1.4 lost", "Lost.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Lost')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+        found = pdf_of(conn, test_db, item)
+        assert found is not None
+        found[0].unlink()
+        st = kobo_status(conn, cid, test_db)
+    assert st is not None and (st.to_copy, st.copied) == (0, 0)
+
+
+def test_a_collection_counts_a_removed_pdf_to_copy_once_requested(device, test_db) -> None:
+    """R-1.5 (#473): a removed PDF counts to copy only after you request it again."""
+    item = _pdf(test_db, b"%PDF-1.4 sagas", "Sagas.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Saga reading set')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+
+    def counts():
+        with get_connection(test_db) as conn:
+            st = kobo_status(conn, cid, test_db)
+        assert st is not None
+        return st.to_copy, st.copied
+
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Sagas.pdf").unlink()
+    _import(device, test_db, 2)
+    _copy(device)  # sees it gone: it stays off
+    assert counts() == (0, 0)
+    _cli("send", str(item))
+    assert counts() == (1, 0)

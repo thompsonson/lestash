@@ -37,8 +37,9 @@ def test_kobo_switch_and_status(client) -> None:
     r = client.put(f"/api/collections/{cid}/kobo", json={"shown": True})
     assert r.status_code == 200
     kobo = r.json()["kobo"]
-    assert kobo["shown"] and kobo["missing"] == 1  # not a Kobo book
-    assert kobo["status"] == "0 on the Kobo · 1 not on the Kobo"
+    assert kobo["shown"] and kobo["to_copy"] == 0  # no PDF: never copied
+    assert kobo["status"] == "0 on the Kobo"
+    assert not {"on", "waiting", "missing"} & set(kobo)  # the old names are gone (#468)
     listed = {c["id"]: c for c in client.get("/api/collections").json()}
     assert listed[cid]["kobo"]["shown"]
     off = client.put(f"/api/collections/{cid}/kobo", json={"shown": False}).json()["kobo"]

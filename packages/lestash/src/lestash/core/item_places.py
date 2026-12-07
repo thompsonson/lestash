@@ -201,8 +201,10 @@ def on_kobo(conn: sqlite3.Connection, item_id: int) -> bool:
     )
 
 
-def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path, str] | None:
-    """The item's current PDF file and its SHA-256, or None if it holds none."""
+def _pdf_row(
+    conn: sqlite3.Connection, config: Config, item_id: int
+) -> tuple[Path, str | None] | None:
+    """The item's current PDF file and its stored SHA-256, if any; None if it holds none."""
     row = conn.execute(
         "SELECT sha256, local_path FROM item_media WHERE item_id = ?"
         " AND media_type IN (?, ?) AND superseded_at IS NULL"
@@ -212,9 +214,47 @@ def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path
     if row is None:
         return None
     path = media_file({"sha256": row[0], "local_path": row[1]}, config)
-    if path is None:
+    return None if path is None else (path, row[0])
+
+
+def pdf_of(conn: sqlite3.Connection, config: Config, item_id: int) -> tuple[Path, str] | None:
+    """The item's current PDF file and its SHA-256, or None if it holds none."""
+    found = _pdf_row(conn, config, item_id)
+    if found is None:
         return None
-    return path, row[0] or sha_file(path)
+    path, sha = found
+    return path, sha or sha_file(path)
+
+
+def copy_stages(
+    conn: sqlite3.Connection, config: Config, item_ids: list[int], place: str = KOBO
+) -> tuple[int, int]:
+    """Of these items, how many the next plug-in copies, and how many are copied and not
+    yet imported (#468).
+
+    Counted as ``to_copy`` decides, from the newest version: not on the device, not
+    taken off it unless requested again (R-1.5), not a Kobo book, and with its PDF file
+    at hand. A copy made leaves the
+    first count at once and stays in the second until the device's book is linked to
+    the item.
+    """
+    pending = done = 0
+    for newest in {versions(conn, i)[0] for i in item_ids}:
+        if on_kobo(conn, newest):
+            continue
+        if taken_off(conn, newest, place):
+            if not requested(conn, newest, place):
+                continue  # taken off and not requested: it stays off (R-1.5)
+        elif copied(conn, newest, place):
+            done += 1
+            continue
+        (source_type,) = conn.execute(
+            "SELECT source_type FROM items WHERE id = ?", (newest,)
+        ).fetchone()
+        # Only whether the file is there: never hash it to build a status (#468 r2.1)
+        if source_type != KOBO and _pdf_row(conn, config, newest) is not None:
+            pending += 1
+    return pending, done
 
 
 def to_copy(

@@ -386,10 +386,11 @@ class CollectionKobo(BaseModel):
     """Whether a collection is shown on the Kobo, and how far the Kobo is from it (#315)."""
 
     shown: bool
-    on: int = 0
-    waiting: int = 0
-    missing: int = 0
-    status: str = ""  # "19 on the Kobo · 2 waiting · 2 not on the Kobo"
+    on_kobo: int = 0
+    list_changes: int = 0
+    to_copy: int = 0
+    copied: int = 0
+    status: str = ""  # "19 on the Kobo · 2 to change on the Kobo's list · 3 to copy ..."
     last_written: str | None = None
     error: str | None = None
 

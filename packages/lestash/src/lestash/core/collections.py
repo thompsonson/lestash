@@ -14,6 +14,10 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from lestash.core.config import Config
 
 KOBO = "kobo"
 
@@ -133,27 +137,31 @@ def kobo_books(conn: sqlite3.Connection, collection_id: int) -> dict[str, int]:
 
 @dataclass
 class PlaceStatus:
-    """How far a place is from what LeStash holds for a collection."""
+    """How far a place is from what LeStash holds for a collection (#468)."""
 
     shown: bool
-    on: int = 0  # written there and still held
-    waiting: int = 0  # to add or remove at the next write
-    missing: int = 0  # items with no copy there
+    on_kobo: int = 0  # on the Kobo's list for the collection, and still held
+    list_changes: int = 0  # books to add to or take off its list at the next write
+    to_copy: int = 0  # PDFs the next plug-in copies
+    copied: int = 0  # PDFs copied, which the Kobo imports when ejected
     last_written: str | None = None
     error: str | None = None
     written: list[str] = field(default_factory=list)
 
     def text(self) -> str:
-        """ "19 on the Kobo · 2 waiting · 2 not on the Kobo", leaving out zeros."""
-        parts = [f"{self.on} on the Kobo"]
-        if self.waiting:
-            parts.append(f"{self.waiting} waiting")
-        if self.missing:
-            parts.append(f"{self.missing} not on the Kobo")
+        """ "19 on the Kobo · 2 to change on the Kobo's list · 3 to copy at the next
+        plug-in", leaving out zeros."""
+        parts = [f"{self.on_kobo} on the Kobo"]
+        if self.list_changes:
+            parts.append(f"{self.list_changes} to change on the Kobo's list")
+        if self.to_copy:
+            parts.append(f"{self.to_copy} to copy at the next plug-in")
+        if self.copied:
+            parts.append(f"{self.copied} copied, imported when you eject")
         return " · ".join(parts)
 
 
-def kobo_status(conn: sqlite3.Connection, collection_id: int) -> PlaceStatus | None:
+def kobo_status(conn: sqlite3.Connection, collection_id: int, config: Config) -> PlaceStatus | None:
     """A collection's Kobo status, or None if it was never switched on."""
     row = conn.execute(
         "SELECT shown, written, last_written, last_error FROM collection_places"
@@ -162,17 +170,26 @@ def kobo_status(conn: sqlite3.Connection, collection_id: int) -> PlaceStatus | N
     ).fetchone()
     if row is None:
         return None
+    from lestash.core.item_places import copy_stages
+
     written = set(json.loads(row[1]) if row[1] else [])
     books = kobo_books(conn, collection_id)
-    total = conn.execute(
-        "SELECT COUNT(*) FROM collection_items WHERE collection_id = ?", (collection_id,)
-    ).fetchone()[0]
     held = set(books) if row[0] else set()
+    to_copy, copied = (0, 0)
+    if row[0]:
+        members = [
+            r[0]
+            for r in conn.execute(
+                "SELECT item_id FROM collection_items WHERE collection_id = ?", (collection_id,)
+            )
+        ]
+        to_copy, copied = copy_stages(conn, config, members, KOBO)
     return PlaceStatus(
         shown=bool(row[0]),
-        on=len(held & written),
-        waiting=len(held ^ written),
-        missing=total - len(set(books.values())),
+        on_kobo=len(held & written),
+        list_changes=len(held ^ written),
+        to_copy=to_copy,
+        copied=copied,
         last_written=row[2],
         error=row[3],
         written=sorted(written),
