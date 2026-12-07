@@ -35,6 +35,11 @@ these words in these senses; a new term is added here first.
 - **Copy:** a paper's PDF as LeStash put it on the Kobo, recorded in `item_places`.
 - **Kobo book:** the Kobo's entry for a file in its library; in LeStash, an item from the
   `kobo` source, of kind `book`.
+- **Pin:** ask for an item on the Kobo on its own: `lestash kobo pin`, or the item page's
+  "Pinned to the Kobo" switch.
+- **Unpin:** stop asking for a pinned item on the Kobo: `lestash kobo unpin`, or that
+  switch off. A shown collection that holds it still asks for it. A copy already on the Kobo
+  stays; LeStash never deletes a file there.
 - **Annotated state:** the bytes of a copy at one snapshot, after the owner drew on it.
 - **Plug-in:** the owner connects the Kobo by USB; LeStash works on it, then ejects it.
   Not a LeStash source plugin.
