@@ -1,0 +1,14 @@
+[Unit]
+Description=Send the Kobo's reading status to Jelu (run %i)
+# Started by lestash-kobo.service after the import, without waiting, one instance per
+# plug-in. Jelu is updated at each plug-in if it is up; a change seen while it is down is
+# not kept to send later (#471, B-4).
+
+# One instance per plug-in: unload it when done, failed or not, so they don't pile up
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+# Send the reading and finished books to Jelu, the tracker of record (#203)
+ExecStart=/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo push-jelu --apply
+WorkingDirectory=%h/Projects/thompsonson/lestash

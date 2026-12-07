@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>LeStash</title>
   <script src="/marked.min.js"></script>
   <script src="/purify.min.js"></script>
@@ -340,7 +340,7 @@
       <div id="capture-attach-section" style="display:none;margin-bottom:0.75rem">
         <label for="capture-search">Search items</label>
         <input type="text" id="capture-search" placeholder="Search items…" oninput="attachPickerSearch('capture', this.value)">
-        <div id="capture-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+        <div id="capture-results" class="picker-list" style="display:none"></div>
         <div id="capture-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       </div>
       <div class="modal-actions">
@@ -378,7 +378,7 @@
       <div id="html-import-attach-section" style="display:none;margin-bottom:0.75rem">
         <label for="html-import-search">Search items</label>
         <input type="text" id="html-import-search" placeholder="Search items…" oninput="attachPickerSearch('html-import', this.value)">
-        <div id="html-import-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+        <div id="html-import-results" class="picker-list" style="display:none"></div>
         <div id="html-import-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       </div>
       <div class="modal-actions">
@@ -410,7 +410,7 @@
       <div id="image-capture-attach-section" style="display:none;margin-bottom:0.75rem">
         <label for="image-capture-search">Search items</label>
         <input type="text" id="image-capture-search" placeholder="Search items…" oninput="attachPickerSearch('image-capture', this.value)">
-        <div id="image-capture-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+        <div id="image-capture-results" class="picker-list" style="display:none"></div>
         <div id="image-capture-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       </div>
       <div class="modal-actions">
@@ -452,7 +452,7 @@
       <div id="share-file-attach-section" style="display:none;margin-bottom:0.75rem">
         <label for="share-file-search">Search items</label>
         <input type="text" id="share-file-search" placeholder="Search items…" oninput="attachPickerSearch('share-file', this.value)">
-        <div id="share-file-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+        <div id="share-file-results" class="picker-list" style="display:none"></div>
         <div id="share-file-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       </div>
       <div class="modal-actions">
@@ -491,7 +491,7 @@
       <div id="multi-image-attach-section" style="display:none;margin-bottom:0.75rem">
         <label for="multi-image-search">Search items</label>
         <input type="text" id="multi-image-search" placeholder="Search items…" oninput="attachPickerSearch('multi-image', this.value)">
-        <div id="multi-image-results" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+        <div id="multi-image-results" class="picker-list" style="display:none"></div>
         <div id="multi-image-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       </div>
       <div class="modal-actions">
@@ -510,7 +510,7 @@
       </p>
       <label for="link-search">Search items</label>
       <input type="text" id="link-search" placeholder="Search by title or content..." oninput="attachPickerSearch('link', this.value)">
-      <div id="link-results" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;display:none"></div>
+      <div id="link-results" class="picker-list" style="display:none"></div>
       <div id="link-selected" style="display:none;font-size:0.8rem;color:var(--accent-text);margin-top:0.25rem"></div>
       <div class="modal-actions">
         <button class="btn-cancel" onclick="closeLinkDialog()">Cancel</button>

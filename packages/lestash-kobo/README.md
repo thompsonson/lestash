@@ -87,24 +87,25 @@ lestash kobo eject                                    # eject, so the Kobo leave
   - It skips a file whose bytes are already on the Kobo, however they got there.
   - Items without a PDF, and books taken off the Kobo, are left out.
   - Each run is logged as `kobo-files` in Settings → Sources.
-- The Kobo imports the copies when it is ejected. The next plug-in's import links each book to its item by its bytes (`alternate_of`), and collections show it from then on.
-  - The link holds after you draw on the copy, because the book keeps the copied bytes as its first version.
-- So a new PDF takes two plug-ins to show in a collection on the Kobo: one to copy it, one to write the collection.
+- A copy LeStash made and hasn't seen taken off is never copied again, however you drew on it (#471).
+- The Kobo imports the copies when it is ejected. The next plug-in's import links each book to its item (`alternate_of`):
+  - by its copy record: the book at the path LeStash copied the item to, first seen after the copy, whatever you drew on it before LeStash saw it;
+  - or by its bytes, for a copy put there some other way.
+- The plug-in waits for the import before writing collections, so a new PDF shows in its collection at the second plug-in: one to copy it, one to write the collection.
 
-## Notes drawn on PDFs (#338)
+## Annotated PDFs (#338, #471)
 
 - The Elipsa saves pen notes into the PDF itself. Each snapshot where a PDF changed is an annotated state, kept as a version of the book's file.
-- After each import, the import unit runs `lestash kobo extract-notes`. It reads each book's states not read yet, oldest first.
-  - Each note becomes a child of the book, matched across states by its strokes, so a later state adds only new ones.
-  - A note erased later is kept, marked `removed_from_pdf`.
-  - Only states newer than the newest one read are applied, so a state read late can't mark newer notes erased. A file put back to earlier bytes is a new state.
-  - A state whose file is gone from the store is passed over and reported. It is read once its file is back, unless a newer state was read first.
-  - A state with new notes records an `annotated` activity at the time the state was first seen, naming its new notes.
-- Each state read is recorded per book and by extractor version, with the notes first read from it (`blob_text`, tool `pdf-annotations:item-N`).
-  - After a newer extractor, each book's newest state read is read again, then any newer ones.
-  - A PDF PyMuPDF can't read is recorded and not retried. A file it can't open is tried again at the next run.
-- Each run is logged as `kobo-notes` in Settings → Sources.
-- The text under a note, and reading handwriting, come later (#200).
+- After each import, the import unit runs `lestash kobo annotated`. For each book that is a copy of a paper, it reads the book's states not read yet, oldest first:
+  - Each state becomes the paper's current PDF; the one before stays as an earlier version, back to the clean original.
+  - A state with the same bytes as the paper's current PDF adds no version.
+  - Each new version records an `annotated` activity on the paper, naming the version.
+  - A book not yet linked to a paper waits, so its states reach the paper once it is matched.
+  - A state whose file is gone from the store stops that book's states until it is back.
+- Each state read is recorded per book (`blob_text`, tool `kobo-annotated:item-N`).
+- Single marks are not read out of the PDF, and no item is kept per mark.
+- Each run is logged as `kobo-annotated` in Settings → Sources.
+- The paper's PDF goes to the Kobo as its latest version, notes and all.
 
 ## Reading status to Jelu (#203)
 
@@ -112,7 +113,7 @@ Jelu is the tracker of record for all reading, ebooks included.
 `lestash kobo push-jelu` sends the Kobo's reading and finished books to Jelu as reading events.
 
 - It reads the newest snapshot and your Jelu library, and shows what it would change.
-- `--apply` makes the changes. The plug-in sync (`lestash-kobo-sync@.service`) runs it last, after `extract-notes`; a failure there never fails the import.
+- `--apply` makes the changes. Each plug-in runs it in the background in its own unit (`lestash-kobo-jelu@.service`), after the import; a failure there never fails the import or holds up the eject.
 - **Which titles:** reading or finished on the Kobo, and only books: a title with an ISBN, or one already in Jelu.
   Papers and documents are listed as left out; `--title <item id>` pushes one anyway.
 - **Matching:** ISBN first (ISBN-10 read as 13), else the whole title, subtitle included, with an author surname in common.

@@ -1,4 +1,4 @@
-"""``lestash kobo send``, ``unsend``, ``files``, ``copy-files`` and ``extract-notes`` (#338).
+"""``lestash kobo send``, ``unsend``, ``files``, ``copy-files`` and ``annotated`` (#338, #471).
 
 At each plug-in, after the collections are written, ``copy-files --mount`` puts the
 newest version of each item asked for into ``LeStash/`` on the Kobo. The Kobo imports
@@ -30,6 +30,7 @@ from lestash.core.database import get_connection
 from lestash.core.item_places import (
     Wanted,
     asked_for,
+    clear_requests,
     copies_made,
     item_place,
     record_copy,
@@ -38,6 +39,7 @@ from lestash.core.item_places import (
     set_wanted,
     to_copy,
 )
+from lestash.core.pdfs import link_copies
 from lestash.core.sync import SyncAlreadyRunning, SyncRun
 from rich.console import Console
 
@@ -49,7 +51,7 @@ from lestash_kobo.store import KoboStore
 console = Console()
 
 LOG_SOURCE = "kobo-files"
-NOTES_SOURCE = "kobo-notes"
+ANNOTATED_SOURCE = "kobo-annotated"
 FOLDER = "LeStash"  # where copies go on the Kobo
 PART = ".lestash-part"  # the end of an unfinished copy's hidden name
 NAME_CHARS = 120  # the longest file name made, before ".pdf"
@@ -203,35 +205,38 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
                 via = "you" if place.marked else ", ".join(place.collections)
                 console.print(f"{item_id}  {title}  ({via}): {place.text()}")
 
-    @app.command("extract-notes")
-    def notes_cmd() -> None:
-        """Read the notes drawn on PDFs, from each annotated state not read yet.
+    @app.command("annotated")
+    def annotated_cmd() -> None:
+        """Make each annotated state of a Kobo copy its paper's next PDF version.
 
-        Run by the import unit after each plug-in's import.
+        Run by the plug-in unit after the import, before the collections are written.
         """
-        from lestash_kobo.notes import extract_notes
+        from lestash_kobo.annotated import apply_annotated_states
 
         with get_connection(Config.load()) as conn:
             try:
-                run = SyncRun.start(conn, NOTES_SOURCE)
+                run = SyncRun.start(conn, ANNOTATED_SOURCE)
             except SyncAlreadyRunning:
-                console.print("[red]Notes are being read already.[/red]")
+                console.print("[red]Annotated states are being read already.[/red]")
                 raise typer.Exit(1) from None
             with run:
-                result = extract_notes(conn, Config.load())
+                result = apply_annotated_states(conn, Config.load())
                 for error in result.errors:
                     console.print(f"[red]{error}[/red]")
                 for missing in result.missing:
-                    console.print(f"[yellow]{missing}; passed over[/yellow]")
+                    console.print(f"[yellow]{missing}; waiting[/yellow]")
+                # A state waiting for its file is a failure too: it holds back that
+                # book's later states until the file is back
+                problems = result.errors + [f"{m}; waiting" for m in result.missing]
                 run.finish(
-                    "failed" if result.errors else "completed",
-                    items_added=result.added,
-                    items_updated=0,
-                    error="; ".join(result.errors) or None,
+                    "failed" if problems else "completed",
+                    items_added=0,
+                    items_updated=result.versions,
+                    error="; ".join(problems) or None,
                 )
         console.print(
-            f"Read {result.states} annotated states: {result.added} new notes"
-            f" on {len(result.books)} books."
+            f"Read {result.states} annotated states: {result.versions} new PDF versions"
+            f" on {len(result.papers)} papers."
         )
         if result.errors:
             raise typer.Exit(1)
@@ -256,6 +261,10 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
             if not dry_run:  # a dry run touches nothing, the database included
                 _note_removed(conn, store)
             wanted, problems = to_copy(conn, config, KOBO)
+            if not dry_run:
+                # Requests for copies still there are done with (R-1.5)
+                clear_requests(conn, KOBO, {w.item_id for w in wanted})
+                conn.commit()
             for problem in problems:
                 console.print(f"[yellow]{problem}[/yellow]")
             held = held_on_kobo(store)
@@ -294,6 +303,9 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
                         record_copy(conn, r.wanted.item_id, KOBO, r.path, r.wanted.sha256, when)
                         word = "copied to" if r.made else "already on the Kobo as"
                         console.print(f"{r.wanted.title}: {word} {r.path}")
+                # A PDF returned unchanged to its old path is a book the Kobo already
+                # holds: no import will change it, so link it now (#473, r5.1)
+                link_copies(conn)
                 conn.commit()
                 run.finish(
                     "failed" if errors else "completed",

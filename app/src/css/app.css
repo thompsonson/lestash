@@ -102,6 +102,7 @@ main {
   border: 1px solid var(--border); border-radius: 4px;
   padding: 0.4rem 0.6rem;
 }
+.filters select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .filters select:focus, .filters input:focus {
   outline: none; border-color: var(--accent);
 }
@@ -1086,7 +1087,7 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 .intention-kind { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
 .intention-link .collection-moves button[aria-pressed="true"] { color: var(--c-yellow); }
 .intention-revise-form textarea { width: 100%; box-sizing: border-box; }
-.intention-picker-results { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
+.intention-picker-results, .picker-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; }
 .intention-picker-selected { font-size: 0.8rem; color: var(--accent-text); margin-top: 0.25rem; }
 .intention-history { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.35rem; }
 .intention-history summary { cursor: pointer; }
@@ -1098,3 +1099,9 @@ body:has(#tab-timeline.active) main { touch-action: pan-y pinch-zoom; }
 @media (min-width: 720px) { .serves-row .collection-moves { flex-direction: row; align-items: center; } }
 .landmark-badge { color: var(--c-yellow); border-color: var(--c-yellow); }
 .intention-new input { flex: 1; min-width: 0; }
+
+/* The item picker above a phone's keyboard (#466; picker.js, "Above the keyboard") */
+.picker-search { scroll-margin-top: 2.5rem; }
+@media (pointer: coarse) {
+  .picker-results { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; }
+}

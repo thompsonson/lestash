@@ -42,33 +42,65 @@ class Wanted:
 def set_wanted(conn: sqlite3.Connection, item_id: int, place: str, wanted: bool) -> None:
     """Ask for an item on a device on its own, or stop asking. The caller commits.
 
-    Not asking any more never takes a copy off the device. Asking again forgets the
-    copy made of its newest version, so one taken off the device is copied back.
+    Not asking any more never takes a copy off the device. Asking records a request on
+    the newest version: the next plug-in copies it back if its copy has left the device,
+    even when LeStash hasn't yet seen it leave, and otherwise just clears it (R-1.5). A
+    copy still there keeps its record, however you drew on it (R-1.3).
     """
-    was = conn.execute(
-        "SELECT wanted FROM item_places WHERE item_id = ? AND place = ?", (item_id, place)
-    ).fetchone()
     conn.execute(
         "INSERT INTO item_places (item_id, place, wanted) VALUES (?, ?, ?)"
         " ON CONFLICT (item_id, place) DO UPDATE SET wanted = excluded.wanted",
         (item_id, place, int(wanted)),
     )
-    newest = versions(conn, item_id)[0]
-    # Newly asked, or asked again for a copy taken off: forget the copy, so it is made
-    # again. Not on every call: a copy still there would lose its record.
-    if wanted and (not (was and was[0]) or taken_off(conn, newest, place)):
+    if wanted:
         conn.execute(
-            "UPDATE item_places SET copied_at = NULL, removed_at = NULL, last_error = NULL"
-            " WHERE item_id = ? AND place = ?",
-            (newest, place),
+            "INSERT INTO item_places (item_id, place, requested) VALUES (?, ?, 1)"
+            " ON CONFLICT (item_id, place) DO UPDATE SET requested = 1",
+            (versions(conn, item_id)[0], place),
         )
 
 
+def requested(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool:
+    """Whether you asked for the item since its last copy, and no plug-in has acted on it."""
+    row = conn.execute(
+        "SELECT requested FROM item_places WHERE item_id = ? AND place = ?", (item_id, place)
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def clear_requests(conn: sqlite3.Connection, place: str, keep: set[int]) -> None:
+    """A plug-in acted on every request but those in ``keep``, the items it is copying:
+    their copies were still there. The caller commits."""
+    conn.execute(
+        "UPDATE item_places SET requested = 0 WHERE place = ? AND requested = 1"
+        f" AND item_id NOT IN ({','.join('?' * len(keep))})",
+        (place, *sorted(keep)),
+    )
+
+
 def record_removed(conn: sqlite3.Connection, item_id: int, place: str, when: str) -> None:
-    """Record that a snapshot after the copy no longer held it. The caller commits."""
+    """Record that a snapshot after the copy no longer held it. The caller commits.
+
+    The link LeStash made between the item and the book at the copy's path goes too:
+    the Kobo knows a book by its path, so a later file there, such as another item of
+    the same title, is that book again, and the item must not read as on the Kobo
+    through it (#473, review r3.1). A link you made or rejected stays.
+    """
     conn.execute(
         "UPDATE item_places SET removed_at = ? WHERE item_id = ? AND place = ?",
         (when, item_id, place),
+    )
+    conn.execute(
+        """
+        DELETE FROM item_links WHERE kind = 'alternate_of' AND origin LIKE 'linker:%'
+          AND status = 'confirmed'
+          AND to_id = :item AND from_id IN (
+            SELECT b.id FROM items b JOIN item_places p
+              ON p.item_id = :item AND p.place = :place
+             AND json_extract(b.metadata, '$.device_path') = p.path
+            WHERE b.source_type = 'kobo')
+        """,
+        {"item": item_id, "place": place},
     )
 
 
@@ -110,6 +142,16 @@ def taken_off(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool
         if _utc(gone) >= copied_at:
             return True
     return False
+
+
+def copied(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> bool:
+    """Whether LeStash copied the item to the device and the copy hasn't left it. The
+    owner may have drawn on it since, so its bytes don't say (R-1.3)."""
+    row = conn.execute(
+        "SELECT 1 FROM item_places WHERE item_id = ? AND place = ? AND copied_at IS NOT NULL",
+        (item_id, place),
+    ).fetchone()
+    return row is not None and not taken_off(conn, item_id, place)
 
 
 def _utc(text: object) -> datetime:
@@ -191,8 +233,10 @@ def to_copy(
         newest = versions(conn, item_id)[0]
         if newest in wanted or on_kobo(conn, newest):
             continue
-        if taken_off(conn, newest, place):
-            continue  # you took it off: it stays off until you send it again
+        if taken_off(conn, newest, place) and not requested(conn, newest, place):
+            continue  # you took it off: it stays off until you request it (R-1.5)
+        if copied(conn, newest, place):
+            continue  # copied and not taken off: never a second copy, however drawn on
         source_type, title = conn.execute(
             "SELECT source_type, title FROM items WHERE id = ?", (newest,)
         ).fetchone()
@@ -215,7 +259,8 @@ def record_copy(
         "INSERT INTO item_places (item_id, place, path, sha256, copied_at)"
         " VALUES (?, ?, ?, ?, ?)"
         " ON CONFLICT (item_id, place) DO UPDATE SET path = excluded.path,"
-        " sha256 = excluded.sha256, copied_at = excluded.copied_at, last_error = NULL",
+        " sha256 = excluded.sha256, copied_at = excluded.copied_at, removed_at = NULL,"
+        " last_error = NULL, requested = 0",
         (item_id, place, path, sha256, when),
     )
 
@@ -277,6 +322,7 @@ class ItemPlace:
     path: str | None = None  # the copy LeStash made of the newest version
     copied_at: str | None = None
     error: str | None = None
+    requested: bool = False  # requested since its last copy, and it isn't on the device
 
     @property
     def wanted(self) -> bool:
@@ -286,6 +332,8 @@ class ItemPlace:
         """ "On the Kobo", "Copied, waiting for the Kobo to import it", "For the Kobo"."""
         if self.on:
             return "On the Kobo"
+        if self.requested:
+            return "For the Kobo, copied at the next plug-in"
         if self.gone:
             return "Taken off the Kobo; send it again to copy it back"
         if self.error:
@@ -327,4 +375,5 @@ def item_place(conn: sqlite3.Connection, item_id: int, place: str = KOBO) -> Ite
         path=copy[0] if copy else None,
         copied_at=copy[1] if copy else None,
         error=copy[2] if copy else None,
+        requested=requested(conn, newest, place) and taken_off(conn, newest, place),
     )
