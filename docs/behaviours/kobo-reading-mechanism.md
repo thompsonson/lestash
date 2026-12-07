@@ -45,6 +45,12 @@ The decisions below changed the plug-in to run its steps one after another:
 
 ## Matching a copy to its paper
 
+**As built in #473:** a Kobo file at a path LeStash copied to is matched to its paper by
+the copy record (`item_places`: path, `copied_at`, not seen leave), whatever was drawn on
+it; bytes match only files LeStash didn't copy. A copy put back unchanged is matched by
+its record and its copied bytes. `copy-files` never copies an item it copied that hasn't
+left. The bullets below are how it worked before #473, which caused the 6 December bugs.
+
 - A book is linked `alternate_of` its paper when the book holds the paper's exact bytes
   (`link_copies`, `core/pdfs.py`).
 - It compares the book's **first file version**: the bytes the first snapshot to see the
