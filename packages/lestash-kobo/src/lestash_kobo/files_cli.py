@@ -186,7 +186,7 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
 
     @app.command("unpin")
     def unpin_cmd(item: Annotated[int, typer.Argument(help="The item's id")]) -> None:
-        """Unpin an item: stop asking for it on the Kobo. A copy already there stays."""
+        """Unpin an item. A copy already on the Kobo stays."""
         _switch(item, False)
 
     @app.command("files")
