@@ -5,6 +5,7 @@
   "permissions": [
     "core:default",
     "shell:allow-open",
-    "google-auth:default"
+    "google-auth:default",
+    "share-receive:default"
   ]
 }

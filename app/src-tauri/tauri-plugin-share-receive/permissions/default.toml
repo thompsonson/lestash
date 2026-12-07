@@ -1,0 +1,5 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Default permissions: take the pending share, and read its files by id."
+permissions = ["allow-get-share", "allow-read-share"]
