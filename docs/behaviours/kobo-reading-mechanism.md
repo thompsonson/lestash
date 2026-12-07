@@ -2,7 +2,9 @@
 
 How LeStash does [the behaviours](kobo-reading.md) today, where that breaks them, and the
 alternatives for each fix. **No alternative is chosen here:** the owner chooses, and the
-choice is recorded under its section, then modelled in atomicguard before any code.
+choice is recorded under its section. A change to state is modelled before any code
+(see the [README](README.md), step 4); for the Kobo plug-in the owner chose tests
+instead (Decisions below).
 
 As read on 6 Dec 2026, at `origin/main` 0ae7321, with the Kobo units in `deploy/`.
 
@@ -45,6 +47,12 @@ The decisions below changed the plug-in to run its steps one after another:
 
 ## Matching a copy to its paper
 
+**As built in #473:** a Kobo file at a path LeStash copied to is matched to its paper by
+the copy record (`item_places`: path, `copied_at`, not seen leave), whatever was drawn on
+it; bytes match only files LeStash didn't copy. A copy put back unchanged is matched by
+its record and its copied bytes. `copy-files` never copies an item it copied that hasn't
+left. The bullets below are how it worked before #473, which caused the 6 December bugs.
+
 - A book is linked `alternate_of` its paper when the book holds the paper's exact bytes
   (`link_copies`, `core/pdfs.py`).
 - It compares the book's **first file version**: the bytes the first snapshot to see the
@@ -55,6 +63,12 @@ The decisions below changed the plug-in to run its steps one after another:
   when a file with its exact bytes is there.
 
 ## Notes
+
+**As built in #473:** `kobo annotated` (`annotated.py`) replaces `notes.py`. Each
+annotated state seen after the copy was made becomes the paper's next PDF version, with
+an `annotated` activity on the paper; no state, no change, no version. No mark becomes
+an item (R-2.8). The bullets below are how it worked before #473; the existing mark items
+are still to be removed.
 
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).
@@ -67,6 +81,10 @@ The decisions below changed the plug-in to run its steps one after another:
   versions of the book's PDF, and the activity is recorded on the book.
 
 ## Copying
+
+**As built in #473:** a copy LeStash made that hasn't left the Kobo is never copied
+again, whatever was drawn on it. A copy you removed goes back only when you request it
+(R-1.5).
 
 - A copy goes to `LeStash/<title>.pdf`, named from the paper's title. If that name is
   taken by other bytes, the name gets the hash's start: `<title> (d1ea5a8e).pdf`.

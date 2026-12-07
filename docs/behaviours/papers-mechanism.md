@@ -1,10 +1,12 @@
 # Papers: mechanism
 
 How LeStash handles [papers](papers.md) today, and the alternatives for each change.
-**No alternative is chosen here:** the owner chooses, and the choice is recorded below,
-then modelled in atomicguard before any code.
+**No alternative is chosen here:** the owner chooses, and the choice is recorded below.
+Papers add state, so they are modelled before any code; the model lives in LeStash, in
+`docs/models/papers/`.
 
-As read on 6 Dec 2026, at `origin/main` 0ae7321.
+As read on 6 Dec 2026, at `origin/main` 0ae7321; links, history and copies updated on 7
+Dec 2026, after #473.
 
 ## Kind
 
@@ -46,7 +48,7 @@ As read on 6 Dec 2026, at `origin/main` 0ae7321.
 - **A. Authors are People** (`item_agents`), as for arXiv; the paper's page links to each.
   - For: one model for every paper; an author's page lists their papers.
   - Against: a change to the authors isn't in the item's history unless history is
-    extended to cover the links, which R-3.4 needs.
+    extended to cover the links, which R-3.4 needs: see History below.
 - **B. Authors are names in the paper's metadata,** versioned with the item.
   - For: R-3.4 holds with no change to history.
   - Against: arXiv papers would hold authors two ways, and an author has no page.
@@ -67,18 +69,38 @@ parked, as is any filter on bad titles.
   the row holds the old `url` too, but a change to `url` alone saves nothing. So details
   and links kept in the title, author and metadata are versioned already; `url` is not.
 
-### Proposed
+### Proposed: stubs, as the ontology has them
 
-- The paper's flag, identifiers, year and external links live in the item's metadata,
-  and its title in its own field, all versioned by `item_history` as it is. Authors are
-  People in `item_agents`, and history is extended to version them (R-3.10; see the
-  authors decision below). No new table.
+- Each external link is a stub item holding the address and identifier, linked to the
+  paper `alternate_of`, as the [ontology](../content-and-activity-ontology-design.md#papers-7-dec-2026-planned)
+  says. A list of links in the paper's metadata was proposed first; it would break the
+  ontology's rule that a link joins two items, so it is dropped.
+- The paper's flag, identifiers and year live in its metadata, and its title in its own
+  field, versioned by `item_history` as it is. Authors are People in `item_agents`.
+- An arXiv paper's `url` becomes a stub link too, so every paper keeps its links one way:
+  a backfill migration. Open: an arXiv paper's stub would hold the paper's own
+  identifier, and the ontology fills in a stub when that identifier is imported (#476).
+
+## History
+
+- `item_history` is filled by a trigger on `items`: a change to the title, author,
+  content or metadata saves the old values. Authors (`item_agents`) and links
+  (`item_links`) are rows in other tables, so a change to them saves nothing.
+- History came first (migration 1); People and links came later and were never added.
+- Intentions already solve this: `intention_history` saves the whole old record, links
+  included, as JSON, before each change.
+- **Proposed:** each `item_history` row also saves the item's authors in order
+  (`agents_old`) and its external links (`links_old`: each link's kind and its far end,
+  since `alternate_of` is stored either way round), as JSON. A change to the authors or
+  links alone saves a row too (R-3.4, R-3.10).
 
 ## Files and copies
 
-- A PDF's versions are kept as versions of the item's `pdf` media.
+- A paper's PDF versions are versions of its `source_pdf` media: the clean original,
+  then each annotated state from the Kobo, as built in #473. The latest is current.
 - `item_places` records each copy LeStash made: path, SHA-256, `copied_at`,
-  `removed_at`. Matching a Kobo copy to its paper uses bytes, not this record: see
+  `removed_at`. Since #473, a copy LeStash made is matched to its paper by this record,
+  whatever was drawn on it; bytes match only files LeStash didn't copy (R-5.1). See
   [Reading on the Kobo, mechanism](kobo-reading-mechanism.md#matching-a-copy-to-its-paper).
 
 ## Decisions
@@ -109,3 +131,8 @@ Recorded here as the owner makes them, with the owner's words.
   Details: authors are People in `item_agents`, and the item's history is extended to
   version author links (R-3.10).
 - 6 Dec 2026, in session: unmarking is parked: "We don't need that feature right now."
+- 7 Dec 2026, in session: papers add state, so they are modelled; "the model can and
+  should go in the stash". The model lives in LeStash, in `docs/models/papers/`.
+- 7 Dec 2026, in session, on the proposal to keep external links as stubs and to version
+  authors and links in history: "that's really clear… we now need to update the ontology
+  first." See [External links](#external-links) and [History](#history).
