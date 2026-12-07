@@ -62,6 +62,12 @@ left. The bullets below are how it worked before #473, which caused the 6 Decemb
 
 ## Notes
 
+**As built in #473:** `kobo annotated` (`annotated.py`) replaces `notes.py`. Each
+annotated state seen after the copy was made becomes the paper's next PDF version, with
+an `annotated` activity on the paper; no state, no change, no version. No mark becomes
+an item (R-2.8). The bullets below are how it worked before #473; the existing mark items
+are still to be removed.
+
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).
 - Notes become children of the **book**. The `annotated` activity names the book's
@@ -73,6 +79,10 @@ left. The bullets below are how it worked before #473, which caused the 6 Decemb
   versions of the book's PDF, and the activity is recorded on the book.
 
 ## Copying
+
+**As built in #473:** a copy LeStash made that hasn't left the Kobo is never copied
+again, whatever was drawn on it. A copy you removed goes back only when you request it
+(R-1.5).
 
 - A copy goes to `LeStash/<title>.pdf`, named from the paper's title. If that name is
   taken by other bytes, the name gets the hash's start: `<title> (d1ea5a8e).pdf`.
