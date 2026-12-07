@@ -383,3 +383,29 @@ def test_a_pdf_whose_file_is_lost_is_not_counted_to_copy(device, test_db) -> Non
         found[0].unlink()
         st = kobo_status(conn, cid, test_db)
     assert st is not None and (st.to_copy, st.copied) == (0, 0)
+
+
+def test_a_collection_counts_a_removed_pdf_to_copy_once_requested(device, test_db) -> None:
+    """R-1.5 (#473): a removed PDF counts to copy only after you request it again."""
+    item = _pdf(test_db, b"%PDF-1.4 sagas", "Sagas.pdf")
+    with get_connection(test_db) as conn:
+        cid = conn.execute("INSERT INTO collections (name) VALUES ('Saga reading set')").lastrowid
+        assert cid is not None
+        add_item(conn, cid, item)
+        set_shown(conn, cid, KOBO, True)
+        conn.commit()
+
+    def counts():
+        with get_connection(test_db) as conn:
+            st = kobo_status(conn, cid, test_db)
+        assert st is not None
+        return st.to_copy, st.copied
+
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Sagas.pdf").unlink()
+    _import(device, test_db, 2)
+    _copy(device)  # sees it gone: it stays off
+    assert counts() == (0, 0)
+    _cli("send", str(item))
+    assert counts() == (1, 0)

@@ -233,18 +233,19 @@ def copy_stages(
     yet imported (#468).
 
     Counted as ``to_copy`` decides, from the newest version: not on the device, not
-    taken off it, not a Kobo book, and with its PDF file at hand. A copy made leaves the
+    taken off it unless requested again (R-1.5), not a Kobo book, and with its PDF file
+    at hand. A copy made leaves the
     first count at once and stays in the second until the device's book is linked to
     the item.
     """
     pending = done = 0
     for newest in {versions(conn, i)[0] for i in item_ids}:
-        if on_kobo(conn, newest) or taken_off(conn, newest, place):
+        if on_kobo(conn, newest):
             continue
-        if conn.execute(
-            "SELECT 1 FROM item_places WHERE item_id = ? AND place = ? AND copied_at IS NOT NULL",
-            (newest, place),
-        ).fetchone():
+        if taken_off(conn, newest, place):
+            if not requested(conn, newest, place):
+                continue  # taken off and not requested: it stays off (R-1.5)
+        elif copied(conn, newest, place):
             done += 1
             continue
         (source_type,) = conn.execute(
