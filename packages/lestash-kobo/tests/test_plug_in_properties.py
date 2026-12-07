@@ -3,7 +3,7 @@
 A Hypothesis state machine: a paper asked for on the Kobo, perhaps later a second paper
 of the same title, and a fake Kobo folder. Each step is a plug-in (snapshot, import,
 ``kobo annotated``, ``copy-files``, in the unit's order), a plug-in whose import fails,
-drawing on a copy, taking one off, asking for the first paper again, or sending the
+drawing on a copy, taking one off, asking for the first paper again, or pinning the
 second paper. After every step it checks the safety and invariant rules of
 docs/behaviours/kobo-reading.md, for each paper; a ``settle`` step, two plug-ins with no
 drawing, checks the liveness rules. What it can't show: the real Kobo is a fake folder
