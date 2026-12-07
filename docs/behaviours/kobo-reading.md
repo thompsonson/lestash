@@ -9,7 +9,7 @@ The owner reads papers on a Kobo and draws notes on them with its pen. LeStash h
 papers and is where the owner finds and thinks with what they read. Jelu is where reading
 status is tracked.
 
-Today a paper sent to the Kobo can take more than two plug-ins to appear in its collection. Once
+Today a paper pinned to the Kobo can take more than two plug-ins to appear in its collection. Once
 the owner draws on a copy, LeStash can lose track of it: the notes land on a stray book
 entry rather than on the paper, and LeStash copies the paper to the Kobo a second time. The
 Kobo shows file names and missing authors, not the paper's details. Reading status reaches
@@ -41,7 +41,7 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
 
 ### B-1 — A paper asked for reaches the Kobo, once
 
-- **Observed behaviour:** a paper in a shown collection, or sent on its own, is on the
+- **Observed behaviour:** a paper in a shown collection, or pinned on its own, is on the
   Kobo after a plug-in, and in its collection after the next one. LeStash puts it there once. After the
   owner draws on it, LeStash still knows it is there and doesn't copy it again.
 - **Done when:** after two plug-ins, the Kobo lists the paper in its collection, and holds

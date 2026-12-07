@@ -77,8 +77,8 @@ lestash kobo eject                                    # eject, so the Kobo leave
 
 ## PDFs to the Kobo (#338)
 
-- Ask for an item on the Kobo with `lestash kobo send ID`, or `PUT /api/items/{id}/kobo`. Every item in a collection shown on the Kobo is asked for too.
-- `lestash kobo unsend ID` stops asking. A copy already on the Kobo stays.
+- Pin an item to the Kobo with `lestash kobo pin ID`, or `PUT /api/items/{id}/kobo`. Every item in a collection shown on the Kobo is kept there too.
+- `lestash kobo unpin ID` unpins it. A copy already on the Kobo stays.
 - `lestash kobo files` lists what is asked for, and where each item stands.
 - At each plug-in, after the collections are written, the unit runs `lestash kobo copy-files --mount`.
   - It copies the newest version of each item asked for into `LeStash/`, named after its title.

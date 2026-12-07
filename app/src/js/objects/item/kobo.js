@@ -1,4 +1,4 @@
-// An item's place on the Kobo, and its versions (#338): a switch to send it, one
+// An item's place on the Kobo, and its versions (#338): a switch to pin it, one
 // status line ("On the Kobo · 12 notes"), and every version of its document, newest
 // first. Shown for PDFs, and for any item asked for, on the Kobo or with versions.
 
@@ -35,7 +35,7 @@ function versionsHtml(item, versions) {
 function render(section, item, place, versions, toast) {
   // A Kobo book is on the Kobo already: no switch, only its status
   const switchHtml = item.source_type === 'kobo' ? '' : `
-    <label class="debug-switch"><input type="checkbox" id="item-kobo-switch"${place.marked ? ' checked' : ''}> Send to the Kobo</label>`;
+    <label class="debug-switch"><input type="checkbox" id="item-kobo-switch"${place.marked ? ' checked' : ''}> Pinned to the Kobo</label>`;
   const newest = place.newest_id !== item.id
     ? `<div class="collection-kobo-status muted">The newest version goes: <a href="/items/${place.newest_id}">item ${place.newest_id}</a>.</div>` : '';
   section.innerHTML = `
@@ -55,7 +55,7 @@ function render(section, item, place, versions, toast) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ wanted: e.target.checked }),
       });
-      toast(e.target.checked ? 'Copied to the Kobo at the next plug-in' : 'Not sent any more; a copy there stays', 'ok');
+      toast(e.target.checked ? 'Copied to the Kobo at the next plug-in' : 'Unpinned; a copy there stays', 'ok');
       render(section, item, updated, versions, toast);
     } catch (err) {
       e.target.checked = !e.target.checked;

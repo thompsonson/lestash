@@ -181,13 +181,13 @@ def test_a_marked_item_without_a_pdf_is_reported(device, test_db) -> None:
     assert "has no PDF file" in result.output
 
 
-def test_send_unsend_and_files(device, test_db) -> None:
+def test_pin_unpin_and_files(device, test_db) -> None:
     item = _pdf(test_db, b"%PDF-1.4 x", "X.pdf")
-    assert "For the Kobo" in _cli("send", str(item)).output
+    assert "For the Kobo" in _cli("pin", str(item)).output
     assert f"{item} X (you)" in _cli("files").output
-    assert "Not on the Kobo" in _cli("unsend", str(item)).output
+    assert "Not on the Kobo" in _cli("unpin", str(item)).output
     assert "No item is asked for" in _cli("files").output
-    assert _cli("send", "99999").exit_code == 1
+    assert _cli("pin", "99999").exit_code == 1
 
 
 def test_a_collection_of_an_older_version_shows_the_newest_copy(device, test_db, paper) -> None:
@@ -215,7 +215,7 @@ def test_a_copy_taken_off_the_kobo_stays_off_until_sent_again(device, test_db, p
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).text().startswith("Taken off the Kobo")
     assert "Nothing to copy" in _copy(device).output
-    assert "copied at the next plug-in" in _cli("send", str(paper)).output
+    assert "copied at the next plug-in" in _cli("pin", str(paper)).output
     assert _copy(device).exit_code == 0
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
 
@@ -225,7 +225,7 @@ def test_a_request_before_the_removal_is_seen_returns_the_pdf(device, test_db, p
     _copy(device)
     _import(device, test_db, 1)
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
-    _cli("send", str(paper))  # requested before any plug-in has seen it gone
+    _cli("pin", str(paper))  # requested before any plug-in has seen it gone
     _import(device, test_db, 2)
     assert _copy(device).exit_code == 0
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
@@ -239,7 +239,7 @@ def test_a_pdf_returned_unchanged_to_its_old_path_reads_as_on_the_kobo(
     _import(device, test_db, 1)
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
     _import(device, test_db, 2)
-    _cli("send", str(paper))
+    _cli("pin", str(paper))
     _copy(device)
     _import(device, test_db, 3)
     with get_connection(test_db) as conn:
@@ -253,7 +253,7 @@ def test_a_pdf_returned_while_an_import_failed_reads_as_on_the_kobo(device, test
     plug-in whose import failed, so no later import changes its book."""
     _copy(device)
     _import(device, test_db, 1)
-    _cli("send", str(paper))
+    _cli("pin", str(paper))
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
     _store({}, test_db).take(device, _at(2))  # the import fails
     _copy(device)
@@ -268,7 +268,7 @@ def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(
     """R-1.3, R-1.5: no second copy; a later removal stays off until the next request."""
     _copy(device)
     _import(device, test_db, 1)
-    _cli("send", str(paper))
+    _cli("pin", str(paper))
     _import(device, test_db, 2)
     assert "Nothing to copy" in _copy(device).output
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
@@ -298,7 +298,7 @@ def test_sent_again_after_being_taken_off_reads_as_copied(device, test_db, paper
     _import(device, test_db, 1)
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
     _import(device, test_db, 2)
-    _cli("send", str(paper))
+    _cli("pin", str(paper))
     _copy(device)
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).text() == "Copied, waiting for the Kobo to import it"
@@ -332,15 +332,15 @@ def test_a_copy_deleted_before_the_kobo_imported_it_stays_off(device, test_db, p
     assert "Nothing to copy" in result.output
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).text().startswith("Taken off the Kobo")
-    _cli("unsend", str(paper))
-    _cli("send", str(paper))
+    _cli("unpin", str(paper))
+    _cli("pin", str(paper))
     assert _copy(device).exit_code == 0
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
 
 
 def test_sending_twice_keeps_the_copy_record(device, test_db, paper) -> None:
     _copy(device)
-    _cli("send", str(paper))  # already asked for: nothing forgotten
+    _cli("pin", str(paper))  # already asked for: nothing forgotten
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).copied_at
 
@@ -407,5 +407,5 @@ def test_a_collection_counts_a_removed_pdf_to_copy_once_requested(device, test_d
     _import(device, test_db, 2)
     _copy(device)  # sees it gone: it stays off
     assert counts() == (0, 0)
-    _cli("send", str(item))
+    _cli("pin", str(item))
     assert counts() == (1, 0)
