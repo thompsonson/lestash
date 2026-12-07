@@ -17,8 +17,9 @@ is not changed to fit the mechanism.
 3. **Mechanism:** how LeStash does it today, where that breaks a behaviour, and the
    alternatives for each fix. The owner chooses; the document records the choice.
 4. **Model:** a change to a state, a lifecycle, a retry or work running at once is modelled
-   in atomicguard before any code. The model, its checked diagrams and its conformance list
-   stay there; this repository refers to them by issue number.
+   before any code. The model, its checked diagrams and its conformance list live in this
+   repository, in `docs/models/<capability>/` (the owner, 7 Dec 2026: "the model can and
+   should go in the stash").
 5. **Build:** each rule is a conformance item, with one test.
 
 ## One behaviour
