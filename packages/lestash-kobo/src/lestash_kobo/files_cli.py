@@ -181,12 +181,12 @@ def add_file_commands(app: typer.Typer, store_for: Callable[[Config], KoboStore]
 
     @app.command("pin")
     def pin_cmd(item: Annotated[int, typer.Argument(help="The item's id")]) -> None:
-        """Pin an item to the Kobo: its newest version is kept there, from the next plug-in."""
+        """Pin an item to the Kobo: its newest version is copied at the next plug-in."""
         _switch(item, True)
 
     @app.command("unpin")
     def unpin_cmd(item: Annotated[int, typer.Argument(help="The item's id")]) -> None:
-        """Unpin an item: it is no longer kept on the Kobo. A copy already there stays."""
+        """Unpin an item: stop asking for it on the Kobo. A copy already there stays."""
         _switch(item, False)
 
     @app.command("files")

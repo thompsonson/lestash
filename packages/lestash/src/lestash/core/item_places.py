@@ -375,7 +375,7 @@ class ItemPlace:
         if self.requested:
             return "For the Kobo, copied at the next plug-in"
         if self.gone:
-            return "Taken off the Kobo; send it again to copy it back"
+            return "Taken off the Kobo; pin it again to copy it back"
         if self.error:
             return f"Not copied: {self.error}"
         if self.copied_at:

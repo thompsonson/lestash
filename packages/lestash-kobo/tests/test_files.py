@@ -207,7 +207,7 @@ def test_a_collection_of_an_older_version_shows_the_newest_copy(device, test_db,
     assert next(iter(books)).endswith("LeStash/Typing an Ontology v2.pdf")
 
 
-def test_a_copy_taken_off_the_kobo_stays_off_until_sent_again(device, test_db, paper) -> None:
+def test_a_copy_taken_off_the_kobo_stays_off_until_pinned_again(device, test_db, paper) -> None:
     _copy(device)
     _import(device, test_db, 1)
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
@@ -293,7 +293,7 @@ def test_a_copy_left_unfinished_by_a_stopped_run_is_replaced(device, test_db, pa
     assert [p.name for p in (device / "LeStash").iterdir()] == ["Typing an Ontology.pdf"]
 
 
-def test_sent_again_after_being_taken_off_reads_as_copied(device, test_db, paper) -> None:
+def test_pinned_again_after_being_taken_off_reads_as_copied(device, test_db, paper) -> None:
     _copy(device)
     _import(device, test_db, 1)
     (device / "LeStash" / "Typing an Ontology.pdf").unlink()
@@ -338,9 +338,9 @@ def test_a_copy_deleted_before_the_kobo_imported_it_stays_off(device, test_db, p
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
 
 
-def test_sending_twice_keeps_the_copy_record(device, test_db, paper) -> None:
+def test_pinning_twice_keeps_the_copy_record(device, test_db, paper) -> None:
     _copy(device)
-    _cli("pin", str(paper))  # already asked for: nothing forgotten
+    _cli("pin", str(paper))  # already pinned: nothing forgotten
     with get_connection(test_db) as conn:
         assert item_place(conn, paper).copied_at
 

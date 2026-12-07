@@ -55,7 +55,7 @@ function render(section, item, place, versions, toast) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ wanted: e.target.checked }),
       });
-      toast(e.target.checked ? 'Copied to the Kobo at the next plug-in' : 'Unpinned; a copy there stays', 'ok');
+      toast(e.target.checked ? 'Pinned to the Kobo' : 'Unpinned; a copy there stays', 'ok');
       render(section, item, updated, versions, toast);
     } catch (err) {
       e.target.checked = !e.target.checked;
