@@ -48,7 +48,8 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
   exactly one copy of it, whatever the owner drew on it.
 - **Settled in:** `evolving`.
 - **Mechanism lives in:** [mechanism, Copying](kobo-reading-mechanism.md#copying) and
-  [Collections](kobo-reading-mechanism.md#collections).
+  [Collections](kobo-reading-mechanism.md#collections). Matching by the copy record and
+  waiting for the import, as decided 6 Dec 2026 (mechanism, Decisions).
 - **Rules:**
   - R-1.1 (example): The owner shows "Saga reading set", with three papers, and plugs the
     Kobo in. After the eject, the three papers are on the Kobo. At the next plug-in, the Kobo
@@ -58,8 +59,9 @@ PDF version, plug-in, eject, snapshot, sync, shown collection.
     it, whatever the owner drew on it.
   - R-1.4 (liveness): A paper asked for, with a PDF, is eventually on the Kobo, unless the
     owner took its copy off.
-  - R-1.5 (safety): A copy the owner took off the Kobo is not put back until the owner asks
-    for it again.
+  - R-1.5 (safety): A PDF that is removed from the Kobo is returned to the Kobo only when
+    the user requests it. Settled by the owner, 6 Dec 2026, in session: "a PDF that is
+    removed from Kobo is allowed to be returned to Kobo when the user requests".
   - R-1.6 (example, negative): The owner draws on the Gray copy and plugs in. LeStash does
     not copy Gray again. (Broken on 6 Dec 2026: it made "… (d1ea5a8e).pdf".)
 - **Settled in part:** two plug-ins, the owner, 6 Dec 2026, in session: "let's just go

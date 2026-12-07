@@ -25,6 +25,8 @@ REVISION_ORIGIN = "manual"
 ALTERNATE = "alternate_of"
 # Who links a copy to its PDF: the same bytes
 COPY_ORIGIN = "linker:sha256"
+# Or the copy record: the book at the path LeStash copied the item to
+RECORD_ORIGIN = "linker:copy-record"
 
 
 class VersionError(ValueError):
@@ -170,10 +172,12 @@ def link_revision(conn: sqlite3.Connection, newer_id: int, older_id: int) -> boo
 
 
 def link_copies(conn: sqlite3.Connection) -> int:
-    """Link each item holding a PDF's exact bytes to that PDF, ``alternate_of``.
+    """Link each copy of a PDF to it, ``alternate_of``: an item holding its exact bytes,
+    or the Kobo book at the path LeStash copied it to.
 
-    A Kobo book copied from a PDF item holds the copied bytes as its first file version,
-    so it is linked even after notes drawn on it change the file. Rejected links stay
+    A Kobo book at a path LeStash copied to is linked only by its copy record, whatever
+    its bytes; bytes link only files LeStash didn't copy, such as one sideloaded another
+    way (#473). Rejected links stay
     rejected. Returns how many were added; the caller commits.
     """
     pdfs = conn.execute(
@@ -185,8 +189,18 @@ def link_copies(conn: sqlite3.Connection) -> int:
         if not key:
             continue
         # The item key is the hash's start: a range on the indexed hash finds its copies
+        # A Kobo file at a path LeStash copied to is matched only by its copy record:
+        # drawing changes its bytes, and a path used again holds other items' old bytes
         for copy_id, sha in conn.execute(
-            "SELECT item_id, sha256 FROM item_media WHERE sha256 >= ? AND sha256 < ?",
+            """
+            SELECT m.item_id, m.sha256 FROM item_media m
+            WHERE m.sha256 >= ? AND m.sha256 < ?
+              AND NOT EXISTS (
+                SELECT 1 FROM items b JOIN item_places p
+                  ON p.place = 'kobo' AND p.copied_at IS NOT NULL
+                 AND p.path = json_extract(b.metadata, '$.device_path')
+                WHERE b.id = m.item_id AND b.source_type = 'kobo')
+            """,
             (key, key + "g"),
         ):
             if copy_id != pdf_id and (full is None or sha == full):
@@ -197,4 +211,39 @@ def link_copies(conn: sqlite3.Connection) -> int:
         f" VALUES (?, ?, '{ALTERNATE}', ?, '{COPY_ORIGIN}', 'confirmed')",
         sorted(links),
     )
+    conn.executemany(
+        "INSERT OR IGNORE INTO item_links (from_id, to_id, kind, evidence, origin, status)"
+        f" VALUES (?, ?, '{ALTERNATE}', ?, '{RECORD_ORIGIN}', 'confirmed')",
+        _recorded_copies(conn),
+    )
     return conn.total_changes - before
+
+
+def _recorded_copies(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
+    """(book, item, path) for each Kobo book at the path LeStash copied an item to and
+    hasn't seen leave, seen there since the copy was made: that item's copy, whatever
+    was drawn on it before LeStash first saw it (#471, R-1.3, R-2.2). LeStash never
+    overwrites a file, so the path was free when it copied there; a path used again
+    after a copy was taken off is the new copy's. A book there whose newest bytes are the
+    copied ones is that copy too, even if seen before the copy was made."""
+    return [
+        (r[0], r[1], r[2])
+        for r in conn.execute(
+            """
+            SELECT b.id, p.item_id, p.path FROM item_places p
+            JOIN items b ON b.source_type = 'kobo'
+              AND json_extract(b.metadata, '$.device_path') = p.path
+            WHERE p.place = 'kobo' AND p.path IS NOT NULL AND p.copied_at IS NOT NULL
+              AND p.removed_at IS NULL AND b.id != p.item_id
+              AND (EXISTS (SELECT 1 FROM item_media m
+                           WHERE m.item_id = b.id AND m.media_type = 'pdf'
+                             AND datetime(m.created_at) >= datetime(p.copied_at))
+                   -- or it holds the copied bytes: a copy put back unchanged at its old
+                   -- path adds the book no new version (#473, review r5.1)
+                   OR (SELECT m.sha256 FROM item_media m
+                       WHERE m.item_id = b.id AND m.media_type = 'pdf'
+                       ORDER BY datetime(m.created_at) DESC, m.id DESC LIMIT 1) = p.sha256)
+            ORDER BY b.id
+            """
+        )
+    ]

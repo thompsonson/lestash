@@ -29,6 +29,20 @@ The sync, `lestash-kobo-sync@.service`, runs beside steps 4 to 7:
 | S2 | `kobo extract-notes`: read each new annotated state | notes, `annotated` activities |
 | S3 | `kobo push-jelu --apply`: send reading status; its failure is ignored | Jelu |
 
+### As built after #471
+
+The decisions below changed the plug-in to run its steps one after another:
+
+| # | Step |
+|---|---|
+| 1–2 | Mount read-only; snapshot |
+| 3 | Unmount |
+| 4 | Wait for `lestash-kobo-sync@`: `sources sync kobo` (import, link copies by copy record or bytes), then `kobo annotated` (each annotated state becomes the paper's next PDF version) |
+| 5 | Start `lestash-kobo-jelu@` without waiting: `kobo push-jelu --apply` |
+| 6 | `kobo write-collections --mount` |
+| 7 | `kobo copy-files --mount`: never a second copy of an item copied and not taken off |
+| 8 | `kobo eject` |
+
 ## Matching a copy to its paper
 
 - A book is linked `alternate_of` its paper when the book holds the paper's exact bytes
@@ -186,3 +200,15 @@ Recorded here as the owner makes them, with the owner's words.
 - 6 Dec 2026, in session, on how notes are kept: the paper's PDF is the latest annotated
   version, with the clean original kept; single marks are not extracted, and the existing
   mark items are removed. See [B-2](kobo-reading.md#b-2--the-papers-pdf-is-the-latest-annotated-version).
+- 6 Dec 2026, in session: matching by the copy record (alternative A under Matching) and
+  waiting for the import before writing (alternative A under Order). With the plug-in's
+  steps one after another, nothing left runs at once, so no formal model: the rules are
+  checked by tests over sequences of plug-ins and drawing. The owner: "Go with your
+  recommendation, document it and continue."
+- 6 Dec 2026, in session, on review r4.1: if LeStash copied a file, only its copy record
+  matches it to a paper; bytes match only files LeStash didn't copy. The owner: "Do it on
+  bytes, decided."
+- 6 Dec 2026, in session, on R-1.5: a request counts even before LeStash has seen the PDF
+  leave. A request is kept until the next plug-in: it copies the PDF back if it is gone,
+  and otherwise is done with. The owner: "a PDF that is removed from Kobo is allowed to
+  be returned to Kobo when the user requests".

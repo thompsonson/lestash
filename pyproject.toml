@@ -50,6 +50,7 @@ dev = [
     "pre-commit>=3.6.0",
     "types-toml>=0.10.0",
     "rust-just>=1.46.0",
+    "hypothesis==6.170.17",
 ]
 
 [tool.ruff]
