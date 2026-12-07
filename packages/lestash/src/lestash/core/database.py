@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Current schema version - increment when adding migrations
-SCHEMA_VERSION = 43
+SCHEMA_VERSION = 44
 
 # Base schema (version 0) - applied to new databases
 SCHEMA = """
@@ -953,6 +953,14 @@ MIGRATIONS = [
         # state's CHECK, so it runs in one transaction.
         "",
     ),
+    (
+        44,
+        "A request for an item on a device, kept until a plug-in honours it (#473, R-1.5)",
+        # requested: you asked for the item since its last copy. The next plug-in copies
+        # it back if its copy has left the device, and otherwise just clears it.
+        # Run in apply_migrations, only when the column is missing.
+        "",
+    ),
 ]
 
 
@@ -1507,6 +1515,10 @@ def _apply_pending_migrations(conn: sqlite3.Connection) -> int:
                     f" GENERATED ALWAYS AS ({KIND_SQL}) VIRTUAL"
                 )
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_items_kind ON items(kind, parent_id)")
+            if version == 44 and not _column_exists(conn, "item_places", "requested"):
+                conn.execute(
+                    "ALTER TABLE item_places ADD COLUMN requested INTEGER NOT NULL DEFAULT 0"
+                )
             if version == 33 and not _column_exists(conn, "item_links", "decided_at"):
                 # When you confirmed or rejected a link: null for one never decided
                 conn.execute("ALTER TABLE item_links ADD COLUMN decided_at DATETIME")

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from lestash.core.collections import KOBO, add_item, kobo_books, kobo_status, set_shown
 from lestash.core.database import get_connection
-from lestash.core.item_places import item_place, set_wanted
+from lestash.core.item_places import item_place, on_kobo, set_wanted
 from lestash.core.pdfs import add_pdf, link_revision
 from lestash.core.sync import SyncStore
 from lestash_kobo import KoboSource
@@ -89,8 +89,8 @@ def test_an_item_asked_for_is_copied_checked_and_recorded(device, test_db, paper
     assert place.path == "LeStash/Typing an Ontology.pdf" and place.copied_at
     assert place.text() == "Copied, waiting for the Kobo to import it"
     assert status == "completed"
-    again = _copy(device)  # before the Kobo imports it: no second copy
-    assert again.exit_code == 0 and "already on the Kobo as" in again.output
+    again = _copy(device)  # before the Kobo imports it: no second copy, by its record
+    assert again.exit_code == 0 and "Nothing to copy" in again.output
     assert len(list((device / "LeStash").iterdir())) == 1
 
 
@@ -218,6 +218,62 @@ def test_a_copy_taken_off_the_kobo_stays_off_until_sent_again(device, test_db, p
     assert "copied at the next plug-in" in _cli("send", str(paper)).output
     assert _copy(device).exit_code == 0
     assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
+
+
+def test_a_request_before_the_removal_is_seen_returns_the_pdf(device, test_db, paper) -> None:
+    """R-1.5: the request counts, even when LeStash hasn't yet seen the PDF leave."""
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _cli("send", str(paper))  # requested before any plug-in has seen it gone
+    _import(device, test_db, 2)
+    assert _copy(device).exit_code == 0
+    assert (device / "LeStash" / "Typing an Ontology.pdf").is_file()
+
+
+def test_a_pdf_returned_unchanged_to_its_old_path_reads_as_on_the_kobo(
+    device, test_db, paper
+) -> None:
+    """r5.1: the same bytes back at the same path leave the book no new version."""
+    _copy(device)
+    _import(device, test_db, 1)
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _import(device, test_db, 2)
+    _cli("send", str(paper))
+    _copy(device)
+    _import(device, test_db, 3)
+    with get_connection(test_db) as conn:
+        assert on_kobo(conn, paper)
+        assert item_place(conn, paper).text() == "On the Kobo"
+    assert "Nothing to copy" in _copy(device).output
+
+
+def test_a_pdf_returned_while_an_import_failed_reads_as_on_the_kobo(device, test_db, paper) -> None:
+    """r5.1, found again by the property test: removed and returned unchanged at a
+    plug-in whose import failed, so no later import changes its book."""
+    _copy(device)
+    _import(device, test_db, 1)
+    _cli("send", str(paper))
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _store({}, test_db).take(device, _at(2))  # the import fails
+    _copy(device)
+    _import(device, test_db, 3)
+    with get_connection(test_db) as conn:
+        assert on_kobo(conn, paper)
+
+
+def test_a_request_while_the_pdf_is_there_is_done_with_at_the_plug_in(
+    device, test_db, paper
+) -> None:
+    """R-1.3, R-1.5: no second copy; a later removal stays off until the next request."""
+    _copy(device)
+    _import(device, test_db, 1)
+    _cli("send", str(paper))
+    _import(device, test_db, 2)
+    assert "Nothing to copy" in _copy(device).output
+    (device / "LeStash" / "Typing an Ontology.pdf").unlink()
+    _import(device, test_db, 3)
+    assert "Nothing to copy" in _copy(device).output
 
 
 def test_a_failed_copy_leaves_no_part_file(device, test_db, paper, monkeypatch) -> None:

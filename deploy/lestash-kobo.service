@@ -14,14 +14,18 @@ RuntimeDirectory=lestash-kobo
 # mountpoint, not findmnt: util-linux 2.37's findmnt has no -q.
 ExecStart=/bin/sh -c '/usr/bin/mountpoint -q /media/kobo || { /usr/bin/mount /media/kobo && touch "$RUNTIME_DIRECTORY/mounted"; }'
 ExecStart=/home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo snapshot --from /media/kobo
-# The import reads the snapshot store, not the Kobo, so it runs in its own unit and
-# isn't stopped by an unplug. A new instance each time: a start request for a unit
-# that is still running would merge into it and import nothing new. Imports take a
-# lock, so they run one after the other.
-ExecStart=/bin/sh -c '/usr/bin/systemctl --user start --no-block "lestash-kobo-sync@$(date +%%s%%N).service"'
 # Unmount (only if this unit mounted it). The "ours" flag lets the next steps write to,
 # and eject, only a Kobo this unit mounted.
 ExecStart=/bin/sh -c 'if [ -e "$RUNTIME_DIRECTORY/mounted" ]; then /usr/bin/umount /media/kobo && rm "$RUNTIME_DIRECTORY/mounted" && touch "$RUNTIME_DIRECTORY/ours" "$RUNTIME_DIRECTORY/eject"; fi'
+# Import the snapshot, then make each annotated state its paper's next PDF version, and
+# wait for both: the collections and copies below must see this plug-in's links, or a
+# paper drawn on before LeStash saw it is copied again (#471, bug 2). About 7 seconds.
+# In its own unit, which reads the snapshot store, not the Kobo, so an unplug doesn't
+# stop it; a new instance each time, as a start request for a unit still running would
+# merge into it. A failed import is logged, and the steps below still run.
+ExecStart=/bin/sh -c '/usr/bin/systemctl --user start "lestash-kobo-sync@$(date +%%s%%N).service" || echo "Import failed; see Settings, Sources."'
+# Reading status goes to Jelu in the background: Jelu being down never holds up the eject
+ExecStart=/bin/sh -c '/usr/bin/systemctl --user start --no-block "lestash-kobo-jelu@$(date +%%s%%N).service"'
 # Write the collections shown on the Kobo (K8, #315), after the snapshot, which is the
 # backup. It mounts /media/kobo-rw only when something changes, checks the database is
 # the snapshot's and is saved, and unmounts. A failure is logged in Settings → Sources,

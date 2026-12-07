@@ -310,6 +310,9 @@ ALTER TABLE items ADD COLUMN held INTEGER NOT NULL DEFAULT 1;
 - `revision_of` is a narrower `derived_from`: B is an earlier version of the same document, not a source.
   Each version is its own item, so notes made on a version stay with it.
   Versions form one line: at most one version before and one after.
+- An annotated state from the Kobo is not a `revision_of` item: it is a version of the
+  item's own file, kept in `item_media` beside the clean original (#473). Notes drawn on
+  the Kobo are part of the PDF, not items of their own.
 
 ### Which kinds each link joins (15 Nov 2026)
 
@@ -321,7 +324,7 @@ Each link kind's allowed ends (its domain and range), with the pairs in the live
 | `references` | any item with text: `post`, `comment`, `turn`, `chat`, `document`, `note`, `message`, `video`, `search` | any item: `post`, `video`, `document`, `paper`, or a `stub` | turn → post 450; post → video 69; turn → video 61; post → post 49; turn → document 43; video → video 38; 18 rarer pairs |
 | `syndication` | `post` | `post` | post → post 76 |
 | `derived_from` | `notebook`, `artifact`, `note` | the source it was built from: any held item, or a `stub` | none yet |
-| `alternate_of` | any item | an item of the same kind, or a `book` and a `document` (a Kobo copy; made by its bytes, #338) | none yet |
+| `alternate_of` | any item | an item of the same kind; a Kobo `book` and the `document` or `paper` it is a copy of (by the copy record, or by bytes for a file LeStash didn't copy, #473); a `paper` and a `stub` holding one of its external links (planned, Papers below) | none yet |
 | `revision_of` | a `document` or `note` | the earlier version of that `document` or `note` | none yet |
 | `related` | a whole held item | a whole held item from another source; symmetric, stored with the lower id first (#219) | none yet |
 
@@ -724,7 +727,7 @@ An activity is something someone did, at a time, usually to an item.
 | `prompted` | a Gemini chat | `AskAction` | `Create` |
 | `created` | a Gemini Canvas, a Drive file | `CreateAction` | `Create` |
 | `edited` | a Drive Doc | `UpdateAction` | `Update` |
-| `annotated` | a PDF on the Kobo, drawn on with the pen; one per annotated state with new notes (#338) | — (Web Annotation `oa:Annotation`) | `Create` |
+| `annotated` | a PDF on the Kobo, drawn on with the pen; one per new PDF version an annotated state gives its paper (#473) | — (Web Annotation `oa:Annotation`) | `Create` |
 | `listened` | an Audible book | `ListenAction` | `Listen` |
 | `disliked` | a video | `DislikeAction` | `Dislike` |
 | `read` | a Kobo book (planned, #201) | `ReadAction` | `Read` |
@@ -1013,6 +1016,36 @@ CREATE TABLE intention_history (                -- the whole record before each 
 - Every change goes through `core/intentions.py`; the API is under `/api/intentions` and the CLI is `lestash intentions`.
 - `RESTRICT` on both links: an item that serves can leave only by a merge, which moves its links first.
 
+## Papers (7 Dec 2026, planned)
+
+A paper is an item the owner reads as a paper: see [papers](behaviours/papers.md) and
+its [mechanism](behaviours/papers-mechanism.md). Modelled before it is built; the model
+lives in `docs/models/papers/`.
+
+- **Kind:** `paper` comes from arXiv, as now, or from a flag the owner sets on the item.
+  `KIND_SQL` reads the flag first; the rule changes, so a migration drops and re-adds the
+  column.
+- **External links are stubs.** Each external link of a paper, such as its arXiv page or
+  its DOI, is a stub holding the address and identifier, linked to the paper
+  `alternate_of`: the same paper in another place. A preprint and its published version
+  are one paper with two such links. A stub is not a source: a paper keeps one source.
+  Open: whether an import fills in such a stub, as it fills in other stubs (#476).
+- **Authors are People,** in `item_agents` with role `author` and a position, as arXiv
+  papers are now.
+- **History covers authors and links.** `item_history` saves an item's title, author,
+  content and metadata, from a trigger on `items`. Authors and links are rows in other
+  tables, so changing them saves nothing today. Each history row will also save the
+  item's authors, in order, and its external links, as JSON, as `intention_history` saves
+  an intention's links.
+
+```sql
+ALTER TABLE item_history ADD COLUMN agents_old TEXT;  -- JSON: [{person_id, role, position}]
+ALTER TABLE item_history ADD COLUMN links_old TEXT;   -- JSON: [{kind, item_id}], the far end, external links
+```
+
+- **PDF versions:** a paper's PDF versions, from the clean original to the latest
+  annotated one, are versions of its file in `item_media`, as above.
+
 ## Plan
 
 The roadmap is tracked in #222, one issue per waypoint.
@@ -1082,6 +1115,7 @@ Open from the data: #245, rows that point at deleted items.
 - A book that leaves the Kobo stays an item, marked `removed_from_device` with when it was first seen gone (#314). Its highlights stay with it.
 - A Collection's order and notes belong to the membership, not the item, so one item has a different place in each collection (14 Nov 2026, #317). Collections map to `prov:Collection` and the Collections Ontology's `co:List`; Topics stay SKOS concepts.
 - A Theme is its own object, not a Collection: kept themes are approved SKOS concepts with your view, questions (IBIS Issues), positions and collections. Views and positions cite items with CiTO, and are versioned, never kept in step. No decision on a theme is final: a dismissed one can be reconsidered, and a kept one set aside or, while it holds nothing of yours, dropped (27 Nov 2026, #340).
+- A paper's external links are stub items linked `alternate_of`, never a list in its metadata; its history saves its authors and external links with each change, as an intention's does (7 Dec 2026, Papers; the owner, on the proposal: "that's really clear… we now need to update the ontology first").
 - An Intention is its own object, never deleted, with a versioned statement and a state you move freely. Items and collections serve it; a landmark is a role an item plays on its link. A merge always removes the merged item and keeps a landmark if either link was one. Collections are not deleted (29 Nov 2026, Intentions).
 
 ## References
