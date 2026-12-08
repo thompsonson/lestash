@@ -18,6 +18,12 @@ the owner's choice where alternatives are listed. The model is in
 - 41 rows are replies. None of them answers another of the owner's comments in this
   export; 6 are in a thread the owner started.
 - 2 rows are on community posts (`Post ID`), the rest on videos.
+- Rows are newest first, so a reply's row comes before the row of the comment it answers.
+  Nothing in Takeout promises an order.
+- All 79 `Comment ID`s are distinct. It is the id YouTube's own API uses for a comment; a
+  reply's id is its thread's id, a dot, then its own. That it stays the same from one export
+  to the next is assumed from the API, and is checked when a second export with comments
+  arrives.
 - No later export holds the file: the 6 Nov and 13 Nov 2026 exports have no comments.
 
 ## Comments
@@ -32,21 +38,25 @@ the owner's choice where alternatives are listed. The model is in
   without a watch, as a like does today.
 - A comment on a community post has the post's item as parent, or a stub for the post.
 - A `commented` activity on the video, at the comment's time.
-- Found again by `source_id`, so a second export adds nothing (B-3).
+- Found again by `source_id`, which holds YouTube's comment id, never by text (B-3).
+- Each zip's comments are written in one transaction, and the zip is marked imported in
+  the same transaction. A crash rolls it all back and the zip is read again (R-3.4).
 
 ## Replies
 
 - A reply's `parent_id` stays its video, and `in_reply_to` links it to the comment it
-  answers (ontology, "a YouTube comment … has both").
+  directly answers: `Parent comment ID`, not `Top-level comment ID` (ontology, "a YouTube
+  comment … has both"). The thread's first comment is kept in metadata.
 - The comment it answers is the owner's own held comment, or a stub with `comment_id`.
 - A stub is merged into the owner's comment once that comment is held, as LinkedIn's
-  comment stubs are.
+  comment stubs are; `merge_item` moves the stub's links to the comment.
 
 ## Edits
 
 - An export's time comes from its name, as the Takeout sync's `export_time` reads it.
-- A held comment takes a row's text only when the row's export is newer than the one its
-  text came from. The old text goes to item history by the existing trigger.
+- A held comment takes a row only when the row's export is newer than the one its text
+  came from, and then records that export. When the text changes, the old text goes to
+  item history by the existing trigger.
 - A comment absent from a newer export is left as it is (B-5).
 
 ## Reading old exports
@@ -69,9 +79,13 @@ owner to choose.
 
 ## Model
 
-The model checks B-1 to B-5 with exports read in any order and any number of times. It
-finds that each of three choices above is needed:
+The model checks B-1 to B-5 with exports read in any order and any number of times, rows
+in any order, and a crash during an import. Each of three choices above is needed:
 
-- found by comment id, not by text (`by-text-not-id` breaks R-3.1);
-- newest export's text, not the last read (`last-read-wins` breaks R-4.2);
-- stubs merged once the comment is held (`stubs-kept` breaks R-2.3).
+- found by comment id (`no-match-adds-a-copy` breaks R-3.1);
+- a newer export's text only (`last-read-wins` breaks R-4.2);
+- a merged stub's links moved to the comment (`links-left-on-stub` breaks R-2.3).
+
+A transaction per zip is not needed for the rules: with one per comment, a crash leaves
+some rows written, and the next read finishes the rest without adding anything twice
+(`rows-kept-after-crash` passes). One per zip is kept because it is simpler.

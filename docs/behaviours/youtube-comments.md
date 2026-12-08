@@ -46,9 +46,11 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
 
 ### B-2 — A reply knows what it answers
 
-- **Observed behaviour:** a reply shows the comment it answers, whether that comment is the
-  owner's own or someone else's.
-- **Done when:** each reply links `in_reply_to` the comment it answers.
+- **Observed behaviour:** a reply shows the comment it directly answers, whether that
+  comment is the owner's own or someone else's. That is the comment it was written under,
+  not the first comment of its thread.
+- **Done when:** each reply links `in_reply_to` the comment it directly answers, whatever
+  order the rows come in.
 - **Settled in:** `evolving`.
 - **Mechanism lives in:** [mechanism, Replies](youtube-comments-mechanism.md#replies).
 - **Rules:**
@@ -56,7 +58,8 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
   - R-2.2 (invariant): A reply's link reaches an item: the comment it answers, or that
     comment's stub.
   - R-2.3 (safety): No stub stands for a comment LeStash holds. A stub is merged into the
-    owner's comment once that comment is held, whichever was read first.
+    owner's comment once that comment is held, whichever was read first, and the replies
+    linked to the stub then link to the comment.
 
 ### B-3 — One comment is one item
 
@@ -68,11 +71,15 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
 - **Rules:**
   - R-3.1 (safety): There is at most one item per comment.
   - R-3.2 (safety): Reading an export again changes nothing.
+  - R-3.3 (invariant): A comment is found by YouTube's comment id, never by its text.
+  - R-3.4 (safety): An import that stops partway leaves no comment half-written, and the
+    export is read again in full.
 
 ### B-4 — An edited comment has its newest text
 
 - **Observed behaviour:** a comment the owner edited on YouTube has the text of the newest
-  export, and its older text is in the item's history.
+  export, and its older text is in the item's history. A row's text replaces the stored
+  text only when the row's export is newer.
 - **Done when:** after reading two exports in either order, the comment has the newer
   export's text.
 - **Settled in:** `evolving`.
@@ -81,6 +88,8 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
   - R-4.1 (example): The owner edits a comment between two exports, and LeStash reads the
     newer one first. Reading the older one afterwards leaves the newer text.
   - R-4.2 (invariant): A comment's text is from the newest export read that holds it.
+  - R-4.3 (safety): Every text a comment has had in LeStash is its current text or in its
+    history.
 
 ### B-5 — A comment deleted on YouTube stays in LeStash
 
