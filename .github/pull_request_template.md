@@ -9,8 +9,9 @@
 
 <!-- The behaviours this change must meet; review rounds check the change against them.
 Link the behaviour document by its path, e.g. docs/behaviours/kobo-reading.md, and list
-the behaviours and rules it touches (B-n, R-n.m). Without a document, state each
-behaviour: what is observed, and when it is done. Name any rule in CLAUDE.md it touches.
+the behaviours and rules it touches (B-n, R-n.m). Optionally, name the tests and model
+checks that cover each rule, or link the model's conformance list. Without a document,
+state each behaviour: what is observed, and when it is done. Name any rule in CLAUDE.md it touches.
 Add "Not in this PR:" for what it deliberately leaves out. A change with no behaviour
 writes "None changed:" and why, e.g. "None changed: docs only". -->
 
