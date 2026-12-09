@@ -36,8 +36,9 @@ ExecStart=/bin/sh -c '/usr/bin/systemctl --user start --no-block "lestash-kobo-j
 # imports them at the eject. A failure is logged the same way.
 ExecStart=/bin/sh -c 'if [ -e $${XDG_CONFIG_HOME:-%h/.config}/lestash/kobo-writes-paused ]; then rm -f "$RUNTIME_DIRECTORY/ours"; echo "Collection writes paused: $${XDG_CONFIG_HOME:-%h/.config}/lestash/kobo-writes-paused exists."; fi; if [ -e "$RUNTIME_DIRECTORY/ours" ]; then rm "$RUNTIME_DIRECTORY/ours"; /home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo write-collections --mount || echo "Collection write failed; see Settings, Sources."; /home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo copy-files --mount || echo "Copying PDFs failed; see Settings, Sources."; fi'
 # Eject, so the Kobo leaves USB mode: only then does it save its database and import
-# new books. umount alone left it on its Connected screen for 30 hours. Ejecting needs
-# the polkit grant install-root.sh adds. A failed eject fails this unit. The eject
+# new books. umount alone left it on its Connected screen for 30 hours. Ejecting with
+# no desktop session open needs the polkit grant install-root.sh adds; with one open,
+# udisks allows it anyway. A failed eject fails this unit. The eject
 # removes the disk, which stops this unit (BindsTo); nothing runs after it.
 # Not while the switch file kobo-no-eject exists, to keep the Kobo's files open on the desktop.
 ExecStart=/bin/sh -c 'if [ -e $${XDG_CONFIG_HOME:-%h/.config}/lestash/kobo-no-eject ]; then rm -f "$RUNTIME_DIRECTORY/eject"; echo "Not ejecting: $${XDG_CONFIG_HOME:-%h/.config}/lestash/kobo-no-eject exists."; fi; if [ -e "$RUNTIME_DIRECTORY/eject" ]; then rm "$RUNTIME_DIRECTORY/eject"; /home/linuxbrew/.linuxbrew/bin/uv run --project %h/Projects/thompsonson/lestash lestash kobo eject; fi'

@@ -47,13 +47,21 @@ systemctl --user status lestash-server.service --no-pager || true
 echo ""
 systemctl --user list-timers lestash-sync.timer lestash-backup.timer lestash-cert.timer --no-pager
 
-# The Kobo plug-in sync also needs fstab lines, a udev rule and a polkit grant (root).
-# install-root.sh does both; say when it is due (missing, or the rule changed).
+# The Kobo plug-in sync also needs fstab lines and a udev rule (root): without them it
+# doesn't run. The polkit eject grant is optional: it is needed only to eject with no
+# desktop session open, such as after a reboot with nobody logged in.
+# install-root.sh installs all three; say which is due and whether the sync needs it.
 if ! grep -qE '^LABEL=KOBOeReader[[:space:]]+/media/kobo[[:space:]]' /etc/fstab ||
     ! grep -qE '^LABEL=KOBOeReader[[:space:]]+/media/kobo-rw[[:space:]]' /etc/fstab ||
-    ! cmp -s "$SCRIPT_DIR/99-lestash-kobo.rules" /etc/udev/rules.d/99-lestash-kobo.rules ||
-    [ ! -e /etc/polkit-1/localauthority/50-local.d/50-lestash-kobo-eject.pkla ]; then
+    ! cmp -s "$SCRIPT_DIR/99-lestash-kobo.rules" /etc/udev/rules.d/99-lestash-kobo.rules; then
     echo ""
-    echo "Kobo plug-in sync: run once, with sudo:"
+    echo "Kobo plug-in sync: needed, the fstab lines or the udev rule are missing or out of date."
+    echo "Run once, with sudo:"
+    echo "  sudo $SCRIPT_DIR/install-root.sh"
+elif [ ! -e /etc/polkit-1/localauthority/50-local.d/50-lestash-kobo-eject.pkla ]; then
+    echo ""
+    echo "Kobo eject grant: optional, not installed."
+    echo "The Kobo ejects while you are logged in; the grant lets it eject when nobody is."
+    echo "To add it, run once, with sudo:"
     echo "  sudo $SCRIPT_DIR/install-root.sh"
 fi
