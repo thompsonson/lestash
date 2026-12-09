@@ -35,5 +35,17 @@ decided. Not decided here. -->
 
 ## Checks run
 
-- `uv run just check`
-- `pre-commit run --all-files`
+<!-- Each check run, with its result. Delete the lines that don't apply, and say why. -->
+
+- Every change:
+  - `uv run just check`: lint, format, types and every package's tests
+  - `pre-commit run --all-files`
+  - `review-round run`: each round's summary line
+- A screen changed:
+  - mock-ups the owner approved, and a review page of screenshots
+    (docs/ux-object-model-design.md, "How a screen is built")
+  - `uv run --with playwright==1.47.0 python scripts/check_redraws.py`
+  - any other `scripts/check_*.py` for the screen changed
+- A model changed: `bash docs/models/<name>/run.sh`, with its output in Evidence
+- A database migration: its schema version, and the test that upgrades an older database
+- The Android or desktop app changed: the CI build passed
