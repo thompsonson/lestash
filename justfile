@@ -9,34 +9,19 @@ default:
 install:
     uv sync --dev
 
-# Run all tests across all packages
+# Run every package's tests: each folder packages/*/tests, one pytest run each (#481)
 test-all:
-    @echo "Running lestash core tests..."
-    uv run pytest packages/lestash/tests
-    @echo "\nRunning lestash-bluesky tests..."
-    uv run pytest packages/lestash-bluesky/tests
-    @echo "\nRunning lestash-linkedin tests..."
-    uv run pytest packages/lestash-linkedin/tests
-    @echo "\nRunning lestash-microblog tests..."
-    uv run pytest packages/lestash-microblog/tests
-    @echo "\nRunning lestash-youtube tests..."
-    uv run pytest packages/lestash-youtube/tests
-    @echo "\nRunning lestash-audible tests..."
-    uv run pytest packages/lestash-audible/tests
-    @echo "\nRunning lestash-claude-code tests..."
-    uv run pytest packages/lestash-claude-code/tests
-    @echo "\nRunning lestash-gmail tests..."
-    uv run pytest packages/lestash-gmail/tests
-    @echo "\nRunning lestash-takeout tests..."
-    uv run pytest packages/lestash-takeout/tests
-    @echo "\nRunning lestash-jelu tests..."
-    uv run pytest packages/lestash-jelu/tests
-    @echo "\nRunning lestash-kobo tests..."
-    uv run pytest packages/lestash-kobo/tests
-    @echo "\nRunning lestash-arxiv tests..."
-    uv run pytest packages/lestash-arxiv/tests
-    @echo "\nRunning lestash-server tests..."
-    uv run pytest packages/lestash-server/tests
+    #!/usr/bin/env bash
+    set -uo pipefail
+    failed=()
+    for t in packages/*/tests; do
+        echo -e "\nRunning ${t%/tests} tests..."
+        uv run pytest "$t" || failed+=("${t%/tests}")
+    done
+    if (( ${#failed[@]} )); then
+        echo -e "\nFailed: ${failed[*]}"
+        exit 1
+    fi
 
 # Run tests for a specific package (e.g., just test lestash-bluesky)
 test package:
