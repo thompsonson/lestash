@@ -112,7 +112,9 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
   - R-6.1 (example): After the change, the 79 comments from the 22 Jan 2026 export are
     held.
 - **Open:** how LeStash reads an export it has already imported. The mechanism doc lists
-  the choices.
+  the choices. That export is already marked imported for its watch history, so the
+  choice must also record that its comments were read. Otherwise a crash partway through,
+  or a second read, isn't covered by R-3.4.
 
 ## Not in scope
 

@@ -86,6 +86,5 @@ in any order, and a crash during an import. Each of three choices above is neede
 - a newer export's text only (`last-read-wins` breaks R-4.2);
 - a merged stub's links moved to the comment (`links-left-on-stub` breaks R-2.3).
 
-A transaction per zip is not needed for the rules: with one per comment, a crash leaves
-some rows written, and the next read finishes the rest without adding anything twice
-(`rows-kept-after-crash` passes). One per zip is kept because it is simpler.
+One transaction per zip, as the owner decided (model review r1.4). `rows-kept-after-crash`
+checks only the states between imports, so it doesn't show that one per comment would do.

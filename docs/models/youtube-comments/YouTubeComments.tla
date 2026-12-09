@@ -38,14 +38,16 @@ VARIABLES
   links,     \* in_reply_to links: [from, to], both item keys
   history,   \* <<id, text>> pairs kept in item history
   shown,     \* ghost: every <<id, text>> a comment item has stored
+  merged,    \* ghost: ids whose stub merged into their comment's item
   videoItems,\* videos with an item (history:{video_id})
   cur,       \* the export being imported, or 0
   todo,      \* its rows not yet written
   snap,      \* the committed state when the import began, for a rollback
-  crashes    \* crashes so far
+  crashes,   \* crashes so far
+  last       \* ghost: the export committed most recently, or 0
 
-data == <<items, stubs, links, history, shown, videoItems>>
-vars == <<text, parent, video, imported, data, cur, todo, snap, crashes>>
+data == <<items, stubs, links, history, shown, videoItems, merged>>
+vars == <<text, parent, video, imported, data, cur, todo, snap, crashes, last>>
 
 CKey(c, e) == [k |-> "c", id |-> c, e |-> e]
 SKey(p) == [k |-> "s", id |-> p, e |-> 0]
@@ -82,8 +84,9 @@ Init ==
   /\ video \in [Own -> Videos]
   /\ imported = {}
   /\ items = {} /\ stubs = {} /\ links = {} /\ history = {} /\ shown = {}
-  /\ videoItems = {}
-  /\ cur = 0 /\ todo = {} /\ snap = <<{}, {}, {}, {}, {}, {}>> /\ crashes = 0
+  /\ videoItems = {} /\ merged = {}
+  /\ cur = 0 /\ todo = {} /\ snap = <<{}, {}, {}, {}, {}, {}, {}>> /\ crashes = 0
+  /\ last = 0
 
 InE(e) == {c \in Own : text[e][c] > 0}
 
@@ -92,7 +95,7 @@ Begin(e) ==
   /\ cur' = e
   /\ todo' = InE(e)
   /\ snap' = data
-  /\ UNCHANGED <<text, parent, video, imported, data, crashes>>
+  /\ UNCHANGED <<text, parent, video, imported, data, crashes, last>>
 
 \* Write one row of the export being imported
 Row(c) ==
@@ -125,16 +128,17 @@ Row(c) ==
   /\ history' = hist1
   /\ shown' = shown \cup {<<c, IF found /\ ~replace THEN old.text ELSE t>>}
   /\ videoItems' = videoItems \cup {video[c]}
+  /\ merged' = IF merging THEN merged \cup {c} ELSE merged
   /\ stubs' = IF p # None /\ ~hasLink /\ p \notin HeldIds THEN stubs1 \cup {p} ELSE stubs1
   /\ links' = IF p # None /\ ~hasLink THEN links1 \cup {[from |-> key, to |-> target]} ELSE links1
   /\ todo' = todo \ {c}
-  /\ UNCHANGED <<text, parent, video, imported, cur, snap, crashes>>
+  /\ UNCHANGED <<text, parent, video, imported, cur, snap, crashes, last>>
 
 \* The transaction commits: the zip is marked imported with its rows
 Commit ==
   /\ cur # 0 /\ todo = {}
   /\ imported' = imported \cup {cur}
-  /\ cur' = 0
+  /\ cur' = 0 /\ last' = cur
   /\ UNCHANGED <<text, parent, video, data, todo, snap, crashes>>
 
 \* A crash mid-import: the zip is not marked imported, so it is read again
@@ -143,9 +147,10 @@ Crash ==
   /\ IF OneTransaction
        THEN /\ items' = snap[1] /\ stubs' = snap[2] /\ links' = snap[3]
             /\ history' = snap[4] /\ shown' = snap[5] /\ videoItems' = snap[6]
+            /\ merged' = snap[7]
        ELSE UNCHANGED data
   /\ cur' = 0 /\ todo' = {} /\ crashes' = crashes + 1
-  /\ UNCHANGED <<text, parent, video, imported, snap>>
+  /\ UNCHANGED <<text, parent, video, imported, snap, last>>
 
 Next == (\E e \in Exports : Begin(e)) \/ (\E c \in Own : Row(c)) \/ Commit \/ Crash
 
@@ -188,14 +193,17 @@ RereadLeavesAlone == [][(Commit /\ cur \in imported) => data = snap]_vars
 AllHeld == <>(imported = Exports /\ \A e \in Exports : \A c \in InE(e) : c \in HeldIds)
 
 \* Reachability: negations that should be violated, to show each case happens
+\* An older export read just after a newer one, which leaves a comment its newer text
 NeverOlderReadLater ==
-  ~(Quiet /\ \E i \in items : \E e \in imported : e < i.from /\ text[e][i.id] > 0
-                               /\ text[e][i.id] # i.text)
+  ~(Quiet /\ last # 0 /\ \E i \in items : last < i.from /\ text[last][i.id] > 0
+                                         /\ text[last][i.id] # i.text)
+\* In one import, a reply's row before its comment's row: the reply makes a stub that
+\* wasn't there, and the comment wasn't held, when the import began
 NeverReplyBeforeItsComment ==
-  ~(\E c \in Own : cur # 0 /\ c \notin todo /\ parent[c] \in todo /\ parent[c] \in stubs)
-NeverStubMerged == ~(Quiet /\ \E l \in links : \E i \in items : l.to = i.key /\ i.id \in Own
-                      /\ \E j \in items : j.key = l.from /\ parent[j.id] = i.id
-                      /\ \E e \in imported : text[e][j.id] > 0 /\ text[e][i.id] > 0)
+  ~(\E c \in Own : cur # 0 /\ c \notin todo /\ parent[c] \in todo /\ parent[c] \in stubs
+                   /\ parent[c] \notin snap[2] /\ parent[c] \notin {i.id : i \in snap[1]})
+\* A stub merged into its comment's item, and the import committed
+NeverStubMerged == ~(Quiet /\ merged # {})
 NeverDeletedKept == ~(Quiet /\ \E i \in items : \E e \in imported : e > i.from /\ text[e][i.id] = 0)
 NeverEditKeptInHistory == ~(Quiet /\ history # {})
 NeverCrash == crashes = 0
