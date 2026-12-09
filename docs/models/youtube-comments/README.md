@@ -57,31 +57,32 @@ Each rule gets one test.
 
 ## Results
 
-Model sha256 `ac02ae30d04b`, run 8 Dec 2026 from 10:05:06 to 10:05:36 UTC, with 2 own
-comments, 1 other, 2 videos, 2 exports, 2 text versions and 1 crash.
+Model `YouTubeComments.tla` sha256 `f840249165c3`, commit `0b42fbf2`, with `run.sh` at
+`9aced756`. Run 9 Dec 2026 with 2 own comments, 1 other, 2 videos, 2 exports, 2 text
+versions and 1 crash. Times are UTC.
 
-| Case | Outcome | States | Seconds |
-|---|---|---|---|
-| Designed, every rule | pass | 81,969 | 7 |
-| No match: every import adds a copy | OneItemPerComment violated | 35,713 | 1 |
-| Last export read wins | NewestText violated | 36,022 | 2 |
-| Links left on a merged stub | LinksToHeld violated | 18,395 | 2 |
-| A crash keeps the rows already written | pass | 67,446 | 10 |
+| Case | Outcome | States | Start | Finish | Seconds |
+|---|---|---|---|---|---|
+| Designed, every rule | pass | 144,448 | 13:42:27 | 13:42:33 | 6 |
+| No match: every import adds a copy | OneItemPerComment violated | 37,661 | 13:42:33 | 13:42:35 | 2 |
+| Last export read wins | NewestText violated | 37,971 | 13:42:35 | 13:42:37 | 2 |
+| Links left on a merged stub | LinksToHeld violated | 18,417 | 13:42:37 | 13:42:38 | 1 |
+| A crash keeps the rows already written | pass | 257,152 | 13:42:38 | 13:42:48 | 10 |
+| Reach: an older export read just after a newer one | violated, so it happens | 40,369 | 13:42:48 | 13:42:50 | 2 |
+| Reach: a reply's row before its comment's, in one import | violated, so it happens | 5,553 | 13:42:50 | 13:42:51 | 1 |
+| Reach: a stub merged into its comment | violated, so it happens | 18,203 | 13:42:51 | 13:42:52 | 1 |
+| Reach: a deleted comment kept | violated, so it happens | 26,022 | 13:42:52 | 13:42:53 | 1 |
+| Reach: an edit kept in history | violated, so it happens | 40,089 | 13:42:53 | 13:42:55 | 2 |
+| Reach: a crash | violated, so it happens | 4,417 | 13:42:55 | 13:42:56 | 1 |
 
-Each reachability check is violated, as it should be. That shows each of these happens:
-- an older export read after a newer one;
-- a reply's row before its comment's;
-- a stub merged into a comment;
-- a deleted comment kept;
-- an edit kept in history;
-- a crash.
-
-A transaction per export isn't needed for the rules: when rows already written survive a
-crash, the next read finishes the rest and adds nothing twice.
+A violated case stops at its first trace, so its state count varies from run to run.
 
 ## Decisions
 
-The owner's decisions on model review round 1, 8 Dec 2026, in session:
+The owner's words for each decision are on
+[#478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7552982012).
+
+Model review round 1, 8 Dec 2026:
 
 - **r1.1 and r1.6, community posts: dropped.** "the first two seem like just fucking
   completely wanky what ifs … we've got 2 exports."
@@ -101,3 +102,18 @@ The owner's decisions on model review round 1, 8 Dec 2026, in session:
   "violated", not "error". "we do need to track the version of a model that was run and
   when. I'd also like to track how long it took."
 - **r1.9: fixed.** "I think our 1.9, yes, we need to do that."
+
+Model review round 2, 8 and 9 Dec 2026:
+
+- **r2.5: dropped.** "is 2.5 really an issue? Because we don't need to compare it, we just
+  need to match by ID."
+- **r2.3: added to B-6's open question,** with no model change: the old export is already
+  marked imported, so its comments need their own mark.
+- **r2.1 and r2.2: fixed.** The reachability checks now show their case, and each case's
+  run is recorded above.
+- **r2.6: the claim that one transaction per comment would do is dropped.** One per zip
+  stays, as decided in r1.4.
+- **r2.4: these decisions are on #478,** linked above. The first two round-1 findings, as
+  shown to the owner, were r1.1 and r1.6. AllHeld gained strong fairness because an
+  export can now be read again, not for r1.1.
+- The owner said "Yes" to this plan on 9 Dec 2026.
