@@ -50,7 +50,6 @@ Each rule gets one test.
 | R-2.3 no stub for a held comment; its replies link to the comment | `NoStubForHeld`, `LinksToHeld` | a reply's row before the row of the comment it answers |
 | R-3.1, R-3.3 one item per comment, found by id | `OneItemPerComment` | two exports with the same comment, its text edited |
 | R-3.2 reading again changes nothing | `RereadLeavesAlone` | read one export twice |
-| R-3.4 a stopped import leaves nothing half-written | the designed run, with a crash | an import that fails partway, then runs again |
 | R-4.2 text from the newest export | `NewestText` | the newer export read before the older |
 | R-4.3 earlier text kept in history | `HistoryKept` | an edited comment's item history |
 | R-5.1 a held comment stays | `NeverLost` | a later export lacks a comment |
@@ -117,3 +116,12 @@ Model review round 2, 8 and 9 Dec 2026:
   shown to the owner, were r1.1 and r1.6. AllHeld gained strong fairness because an
   export can now be read again, not for r1.1.
 - The owner said "Yes" to this plan on 9 Dec 2026.
+
+Model review round 3, 9 Dec 2026, the owner's words on
+[#478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7553255812):
+
+- **r3.1: dropped.** "we read exports in the order that they're done."
+- **r3.2: the R-3.4 row is dropped** from the conformance list. "drop the mapping."
+- **r3.3: the mechanism says the model checks B-1 to B-5, except what this README lists.**
+- **r3.4: dropped.** "seems pedantic and unnecessary."
+- **r3.5: dropped,** as a what-if.

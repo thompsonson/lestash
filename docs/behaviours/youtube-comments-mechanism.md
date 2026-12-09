@@ -79,7 +79,8 @@ owner to choose.
 
 ## Model
 
-The model checks B-1 to B-5 with exports read in any order and any number of times, rows
+The model checks B-1 to B-5, except what the
+[model's README](../models/youtube-comments/README.md#what-is-modelled) lists, with exports read in any order and any number of times, rows
 in any order, and a crash during an import. Each of three choices above is needed:
 
 - found by comment id (`no-match-adds-a-copy` breaks R-3.1);
