@@ -33,7 +33,7 @@ run() { # name kind check overrides...
   t1=$(date -u +%FT%TZ); s1=$(date +%s)
   if grep -q "No error has been found" <<<"$out"; then r=pass
   elif grep -qiE "is violated|properties were violated" <<<"$out"; then r=violated; else r=error; fi
-  st=$(grep -oE '[0-9,]+ distinct states found' <<<"$out" | head -1 | cut -d' ' -f1)
+  st=$(grep -oE '[0-9,]+ distinct states found' <<<"$out" | tail -1 | cut -d' ' -f1)
   printf '%-28s %-9s %-10s %-20s %-20s %s\n' "$n" "$r" "$st" "$t0" "$t1" "$((s1 - s0))"
   [[ $r == error ]] && echo "$out" | tail -20
   [[ -n "${TRACE:-}" && $r == violated ]] && echo "$out" | sed -n '/violated/,/distinct states/p' | head -80
