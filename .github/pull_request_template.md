@@ -33,6 +33,20 @@ decided. Not decided here. -->
 
 <!-- New questions for the owner: an issue for each, or `none`. -->
 
+## Deploying
+
+<!-- Fill this in when the change migrates the database or changes live data;
+otherwise write `nothing special`. Opening the database runs its migrations, so the
+first command after the deploy migrates it. Each step that changes live data is asked
+for first. -->
+
+- Schema: from version N to M, or `unchanged`
+- Before: `lestash db backup create --label pre-deploy-<PR number>`; stop if it exits 1
+- After: one-off commands to run, such as a re-derive or an import, or `none`
+- Check: `lestash db status` shows the new version, and `lestash db integrity` passes
+- Undo: restore the backup (docs/backups.md, "Restore"), and whether the old code
+  still opens the migrated database
+
 ## Checks run
 
 <!-- Each check run, with its result. Delete the lines that don't apply, and say why. -->
