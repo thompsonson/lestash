@@ -116,3 +116,30 @@ def test_a_pruned_download_keeps_the_name_it_was_saved_under(client, test_config
     assert served.status_code == 200 and served.content == b"plain"
     disposition = served.headers["content-disposition"]
     assert disposition.startswith("attachment") and local_path.rsplit("/", 1)[1] in disposition
+
+
+def test_a_papers_earlier_pdfs_are_numbered_by_when_each_was_replaced(client, test_config) -> None:
+    """A source PDF replaced twice: its earlier PDFs come back as versions 1 and 2,
+    each with the day it was replaced, and the current one as version 3 (#483)."""
+    with get_connection(test_config) as conn:
+        item = conn.execute(
+            "INSERT INTO items (source_type, content) VALUES ('pdf', 'x') RETURNING id"
+        ).fetchone()[0]
+        for kind, path, made in (
+            ("source_pdf_version", "b.pdf", "2026-12-08 09:00:00"),  # listed first
+            ("source_pdf_version", "a.pdf", "2026-12-07 09:00:00"),
+            ("source_pdf", "c.pdf", "2026-12-06 09:00:00"),
+        ):
+            conn.execute(
+                "INSERT INTO item_media (item_id, media_type, local_path, mime_type, alt_text,"
+                " position, created_at) VALUES (?, ?, ?, 'application/pdf', 'x', 0, ?)",
+                (item, kind, path, made),
+            )
+        conn.commit()
+    media = {m["id"]: m for m in client.get(f"/api/items/{item}").json()["media"]}
+    got = sorted((m["media_type"], m["version"], m["superseded_at"]) for m in media.values())
+    assert got == [
+        ("source_pdf", 3, None),
+        ("source_pdf_version", 1, "2026-12-07 09:00:00"),
+        ("source_pdf_version", 2, "2026-12-08 09:00:00"),
+    ]
