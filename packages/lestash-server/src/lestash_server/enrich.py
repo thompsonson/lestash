@@ -9,6 +9,10 @@ import re
 from lestash.core.database import get_item_media, get_tags
 from lestash.core.enrichment import get_author_actor, get_byline, get_item_subtype, get_preview
 from lestash.core.kinds import KINDS, item_kind, kind_detail
+from lestash.core.pdf_enrich.persistence import (
+    SOURCE_PDF_MEDIA_TYPE,
+    SOURCE_PDF_VERSION_MEDIA_TYPE,
+)
 from lestash.models.item import Item
 
 from lestash_server.models import ItemResponse, MediaResponse
@@ -47,8 +51,28 @@ def stub_post(conn, item: Item) -> tuple[str | None, str | None]:
     return title, html.unescape(row[1]) if row[1] else None
 
 
+def _pdf_versions(media: list[dict]) -> dict[int, tuple[int, str | None]]:
+    """(version, replaced at) for each earlier PDF of the item, and its current one (#483).
+
+    A replaced source PDF is kept as a `source_pdf_version` row made when it was
+    replaced, so it carries no version or `superseded_at` of its own: number them
+    oldest first, by when each was replaced, and the current PDF after them.
+    """
+    earlier = sorted(
+        (m for m in media if m["media_type"] == SOURCE_PDF_VERSION_MEDIA_TYPE),
+        key=lambda m: (str(m["created_at"] or ""), m["id"]),
+    )
+    out = {m["id"]: (n, m["created_at"]) for n, m in enumerate(earlier, start=1)}
+    for m in media:
+        if m["media_type"] == SOURCE_PDF_MEDIA_TYPE:
+            out[m["id"]] = (len(earlier) + 1, None)
+    return out
+
+
 def media_responses(conn, item_id: int) -> list[MediaResponse]:
     """Build MediaResponse list for an item."""
+    media = get_item_media(conn, item_id)
+    pdfs = _pdf_versions(media)
     return [
         MediaResponse(
             id=m["id"],
@@ -61,10 +85,10 @@ def media_responses(conn, item_id: int) -> list[MediaResponse]:
                 m["sha256"] or m["local_path"] or (m["url"] and m["url"].startswith("http"))
             ),
             mime_type=m["mime_type"],
-            version=m["version"],
-            superseded_at=m["superseded_at"],
+            version=pdfs[m["id"]][0] if m["id"] in pdfs else m["version"],
+            superseded_at=pdfs[m["id"]][1] if m["id"] in pdfs else m["superseded_at"],
         )
-        for m in get_item_media(conn, item_id)
+        for m in media
     ]
 
 

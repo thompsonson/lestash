@@ -414,7 +414,10 @@ function renderItemView(item) {
   // Media gallery
   const shownMedia = (item.media || []).filter(m => m.available || m.media_type === 'link' || m.media_type === 'pdf');
   // Older versions of a file are kept; they are listed under the current ones
-  const visibleMedia = shownMedia.filter(m => !m.superseded_at && !player.ids.has(m.id));
+  const current = shownMedia.filter(m => !m.superseded_at && !player.ids.has(m.id));
+  // One PDF link: the stored source PDF if there is one, else a plain PDF row (#469)
+  const sourcePdf = current.find(m => m.media_type === 'source_pdf' && m.available);
+  const visibleMedia = sourcePdf ? current.filter(m => m.media_type !== 'pdf') : current;
   // Newest first, by when each was replaced: a version found later can be older
   const olderMedia = shownMedia.filter(m => m.superseded_at && m.available)
     .sort((a, b) => String(b.superseded_at).localeCompare(String(a.superseded_at)));
@@ -423,7 +426,7 @@ function renderItemView(item) {
     for (const m of visibleMedia) {
       if ((m.media_type === 'image' || m.media_type === 'thumbnail') && m.available) {
         html += `<img src="${getApiBase()}${escHtml(m.serve_url)}" alt="${escHtml(m.alt_text || '')}">`;
-      } else if (m.media_type === 'pdf') {
+      } else if (m.media_type === 'pdf' || (m.media_type === 'source_pdf' && m.available)) {
         // A stored PDF is served here; an unstored one is at its source
         const href = m.available ? getApiBase() + m.serve_url : m.url;
         html += `<a href="${escHtml(href)}" target="_blank" rel="noopener">📄 PDF</a>`;
@@ -443,7 +446,9 @@ function renderItemView(item) {
     html += '<div class="item-detail-field"><label>Earlier versions</label><ul class="media-versions">';
     for (const m of olderMedia) {
       const when = String(m.superseded_at).slice(0, 10);
-      html += `<li><a href="${getApiBase()}${escHtml(m.serve_url)}" target="_blank" rel="noopener">${escHtml(m.alt_text || m.media_type)}</a>, version ${escHtml(String(m.version))}, replaced ${escHtml(when)}</li>`;
+      // An earlier PDF is named "PDF": its stored label says "previous PDF" (#483)
+      const name = m.media_type === 'source_pdf_version' ? 'PDF' : (m.alt_text || m.media_type);
+      html += `<li><a href="${getApiBase()}${escHtml(m.serve_url)}" target="_blank" rel="noopener">${escHtml(name)}</a>, version ${escHtml(String(m.version))}, replaced ${escHtml(when)}</li>`;
     }
     html += '</ul></div>';
   }
