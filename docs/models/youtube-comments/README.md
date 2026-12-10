@@ -94,9 +94,10 @@ Model review round 1, 8 Dec 2026:
 - **r1.3: the failure cases are described as they are,** and comments are matched by id. "I
   don't think we want to match comments by their text. We should match them by their ID. I
   think that should be a rule".
-- **r1.4: one transaction per zip, and nothing imported twice.** "we need to state whether
+- **r1.4: state the transactions, and import nothing twice.** "we need to state whether
   we're importing via transactions and have idempotency on the data being imported so it
-  doesn't get imported twice."
+  doesn't get imported twice." The owner did not choose one transaction per zip; the
+  model's `OneTransaction` is a modelling choice. The build uses one per comment.
 - **r1.5: modelled,** since Takeout promises no order. "we need to model this if the data
   can arrive like that".
 - **r1.8: each run records the model's version, start, finish and time taken,** and reports
@@ -112,8 +113,7 @@ Model review round 2, 8 and 9 Dec 2026:
   marked imported, so its comments need their own mark.
 - **r2.1 and r2.2: fixed.** The reachability checks now show their case, and each case's
   run is recorded above.
-- **r2.6: the claim that one transaction per comment would do is dropped.** One per zip
-  stays, as decided in r1.4.
+- **r2.6: the claim that one transaction per comment would do is dropped.**
 - **r2.4: these decisions are on #478,** linked above. The first two round-1 findings, as
   shown to the owner, were r1.1 and r1.6. AllHeld gained strong fairness because an
   export can now be read again, not for r1.1.

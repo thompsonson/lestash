@@ -42,16 +42,11 @@ The code is `importers/youtube_comments.py`.
 - A comment on a community post has the post's item as parent, or a stub for the post.
 - A `commented` activity on the video, at the comment's time.
 - Found again by `source_id`, which holds YouTube's comment id, never by text (B-3).
-- Each zip's comments are written in one transaction, and the zip is marked imported in
-  the same transaction. A crash rolls it all back and the zip is read again (R-3.4).
-- As built, the sync's writer (`SyncStore`) writes a zip's items in batches of up to 500
-  and commits its last batch with the zip's mark. The comments come last of the items
-  `parse_zip` reads, before the part's NotebookLM artifacts, so they share the mark's
-  transaction when they and what follows fit in that last batch, as the 9 Dec 2026
-  part's 138 do. In a zip whose comments straddle a batch, or one whose NotebookLM index
-  is saved before its mark, comments can be committed before the mark.
-  A crash then leaves the zip unmarked, and it is read again in full; every comment, its
-  link and its stub's merge are written together, so no comment is half-written.
+- Each comment is written in one transaction (a savepoint), with its link, its stub's
+  merge and its activity. A failure rolls back only that comment (R-3.4).
+- Comments are found by id, so reading a zip again adds nothing twice (R-3.2).
+- The zip is marked imported in the sync's last write for that zip. A crash before then
+  leaves the zip unmarked, and it is read again in full.
 
 ## Replies
 
@@ -93,5 +88,7 @@ in any order, and a crash during an import. Each of three choices above is neede
 - a newer export's text only (`last-read-wins` breaks R-4.2);
 - a merged stub's links moved to the comment (`links-left-on-stub` breaks R-2.3).
 
-One transaction per zip, as the owner decided (model review r1.4). `rows-kept-after-crash`
-checks only the states between imports, so it doesn't show that one per comment would do.
+The owner's words on transactions (model review r1.4): "we need to state whether we're
+importing via transactions and have idempotency on the data being imported so it doesn't
+get imported twice." The owner did not choose one transaction per zip or per comment. The
+model uses one per zip; the build uses one per comment, as Comments above states.
