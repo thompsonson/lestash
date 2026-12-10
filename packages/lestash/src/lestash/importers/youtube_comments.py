@@ -11,7 +11,8 @@ See docs/behaviours/youtube-comments.md and its mechanism. One item per comment,
   your own comment, or a stub for someone else's. A stub is merged into your comment
   once that comment is held, whichever is read first.
 - A comment is found again by its comment id, never by its text. A row's text replaces
-  the stored text only when the row's export is newer than the one the text came from;
+  the stored text only when the row's export is newer than the one the text came from,
+  both known by their names;
   the item history trigger keeps the old text. A comment a newer export lacks is left
   as it is.
 
@@ -132,11 +133,10 @@ def _stored(conn: sqlite3.Connection, source_id: str) -> tuple[int, str, str, di
 
 
 def _newer(row_export: str | None, stored_export: str | None) -> bool:
-    """Whether a row's export is newer than the one the stored text came from. An
-    export not known by its name is never newer, so it never replaces text."""
-    if row_export is None:
-        return False
-    return stored_export is None or row_export > stored_export
+    """Whether a row's export is known to be newer than the one the stored text came
+    from. An export not known by its name is never known to be newer or older, so its
+    text neither replaces stored text nor is replaced."""
+    return row_export is not None and stored_export is not None and row_export > stored_export
 
 
 def _thing(conn: sqlite3.Connection, metadata: dict[str, Any], when: datetime | None) -> int | None:

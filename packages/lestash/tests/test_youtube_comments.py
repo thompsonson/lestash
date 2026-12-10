@@ -12,6 +12,8 @@ import json
 import zipfile
 from pathlib import Path
 
+import lestash.importers.merge as merge
+import pytest
 from lestash.core.database import get_connection
 from lestash.core.sync import SyncStore
 from lestash.importers import parse_zip
@@ -282,3 +284,28 @@ def test_a_comment_a_newer_export_lacks_stays(test_db, tmp_path) -> None:
     before = _item(test_db, f"comment:{OWN}")
     _read(test_db, tmp_path, NEWER, _csv([_row("UgzOther", "other")]))
     assert _item(test_db, f"comment:{OWN}") == before
+
+
+def test_an_export_not_known_by_its_name_neither_replaces_nor_is_replaced(
+    test_db, tmp_path
+) -> None:
+    """Review round 1: no export time, so neither text is known to be newer."""
+    _read(test_db, tmp_path, "comments.zip", _csv([_row(OWN, "unnamed")]))
+    _read(test_db, tmp_path, OLDER, _csv([_row(OWN, "named"), _row("UgzNew", "new")]))
+    assert _item(test_db, f"comment:{OWN}")[2] == "unnamed"
+    assert _item(test_db, "comment:UgzNew")[2] == "new"
+    _read(test_db, tmp_path, "renamed.zip", _csv([_row("UgzNew", "renamed")]))
+    assert _item(test_db, "comment:UgzNew")[2] == "new"
+
+
+def test_a_reply_whose_link_fails_is_not_stored(test_db, tmp_path, monkeypatch) -> None:
+    """Review round 1: a comment, its activity and its link stand or fall together."""
+
+    def fail(conn, item, item_id):
+        raise RuntimeError("link failed")
+
+    monkeypatch.setattr(merge, "link_comment", fail)
+    with pytest.raises(RuntimeError):
+        _read(test_db, tmp_path, NEWER, _csv([_row(OWN, "hello", video="EEEEEEEEEEE")]))
+    assert _item(test_db, f"comment:{OWN}") is None
+    assert _item(test_db, "history:EEEEEEEEEEE") is None

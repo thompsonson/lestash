@@ -21,6 +21,7 @@ from lestash.core.database import (
     add_item_media,
     begin_write,
     dump_metadata,
+    item_savepoint,
     resolve_parent_id,
     resolve_parent_source_ids,
     save_checkpoint,
@@ -237,12 +238,55 @@ class SyncStore:
         """Store one item; False when merge_with_stored() says a stored item holds it.
 
         Counts it as added (no stored row), updated (a column or new media) or
-        unchanged. A merge's own fix-ups to the stored row aren't counted.
+        unchanged. A merge's own fix-ups to the stored row aren't counted. The row, its
+        merge, activities and link_stored() stand or fall together: an error in any of
+        them leaves none of them, though ``_write`` commits the items before it.
         """
+        with item_savepoint(self.conn):
+            row = self._write_row(item)
+        if row is None:
+            return False
+        item, item_id, stored, written = row
+        self.source_types.add(item.source_type)
+        # item_media has no FTS index, so this count isn't moved by FTS5 flushing its
+        # buffered writes, as total_changes around the upsert would be
+        changes_before_media = self.conn.total_changes
+        try:
+            for media in item.media or []:
+                add_item_media(
+                    self.conn,
+                    item_id,
+                    media_type=media.media_type,
+                    url=media.url,
+                    local_path=media.local_path,
+                    mime_type=media.mime_type,
+                    alt_text=media.alt_text,
+                    position=media.position,
+                    source_origin=media.source_origin,
+                    sha256=media.sha256,
+                    size=media.size,
+                    seen_at=media.seen_at,
+                    superseded_at=media.superseded_at,
+                    _commit=False,
+                )
+        finally:
+            # Counted even when a media insert fails: run() commits the item row
+            if not stored:
+                self.added += 1
+            elif written or self.conn.total_changes > changes_before_media:
+                self.updated += 1
+            else:
+                self.unchanged += 1
+        return True
+
+    def _write_row(self, item: ItemCreate) -> tuple[ItemCreate, int, bool, bool] | None:
+        """Write one item's row, activities and links: what ``_store`` keeps or drops
+        together. Returns the item as written, its id, whether a row was stored before,
+        and whether the upsert wrote; None when a stored item holds it."""
         # Link to a parent yielded earlier (metadata._parent_source_id)
         resolve_parent_id(self.conn, item)
         if not merge_with_stored(self.conn, item):
-            return False
+            return None
         if item.source_type == "notebooklm" and (item.metadata or {}).get("type") == "notebook":
             self.wrote_notebooks = True
         stored = self.conn.execute(
@@ -291,37 +335,7 @@ class SyncStore:
             item_id = stored[0]
         record_activities(self.conn, item_id, item.activities)
         link_stored(self.conn, item, item_id)
-        self.source_types.add(item.source_type)
-        # item_media has no FTS index, so this count isn't moved by FTS5 flushing its
-        # buffered writes, as total_changes around the upsert would be
-        changes_before_media = self.conn.total_changes
-        try:
-            for media in item.media or []:
-                add_item_media(
-                    self.conn,
-                    item_id,
-                    media_type=media.media_type,
-                    url=media.url,
-                    local_path=media.local_path,
-                    mime_type=media.mime_type,
-                    alt_text=media.alt_text,
-                    position=media.position,
-                    source_origin=media.source_origin,
-                    sha256=media.sha256,
-                    size=media.size,
-                    seen_at=media.seen_at,
-                    superseded_at=media.superseded_at,
-                    _commit=False,
-                )
-        finally:
-            # Counted even when a media insert fails: run() commits the item row
-            if stored is None:
-                self.added += 1
-            elif written or self.conn.total_changes > changes_before_media:
-                self.updated += 1
-            else:
-                self.unchanged += 1
-        return True
+        return item, item_id, stored is not None, bool(written)
 
 
 class _LockNotHad(sqlite3.OperationalError):

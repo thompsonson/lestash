@@ -45,10 +45,11 @@ The code is `importers/youtube_comments.py`.
 - Each zip's comments are written in one transaction, and the zip is marked imported in
   the same transaction. A crash rolls it all back and the zip is read again (R-3.4).
 - As built, the sync's writer (`SyncStore`) writes a zip's items in batches of up to 500
-  and commits its last batch with the zip's mark. The comments come last of the zip's
-  items, so they share the mark's transaction when they fit in that last batch, as the
-  9 Dec 2026 part's 138 do. In a zip whose comments straddle a batch, or one whose
-  NotebookLM index is saved before its mark, comments can be committed before the mark.
+  and commits its last batch with the zip's mark. The comments come last of the items
+  `parse_zip` reads, before the part's NotebookLM artifacts, so they share the mark's
+  transaction when they and what follows fit in that last batch, as the 9 Dec 2026
+  part's 138 do. In a zip whose comments straddle a batch, or one whose NotebookLM index
+  is saved before its mark, comments can be committed before the mark.
   A crash then leaves the zip unmarked, and it is read again in full; every comment, its
   link and its stub's merge are written together, so no comment is half-written.
 
@@ -70,8 +71,9 @@ The code is `importers/youtube_comments.py`.
   came from, and then records that export. When the text changes, the old text goes to
   item history by the existing trigger.
 - A comment absent from a newer export is left as it is, with no "deleted" mark (B-5).
-- A zip whose name gives no export time, such as an upload renamed, never replaces
-  stored text; it adds the comments LeStash lacks.
+- A zip whose name gives no export time, such as an upload renamed, adds the comments
+  LeStash lacks. Its text never replaces stored text, and a later export's never replaces
+  its text, since neither is known to be newer.
 
 ## Reading exports
 

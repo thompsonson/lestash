@@ -1653,6 +1653,23 @@ def begin_write(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
+def item_savepoint(conn: sqlite3.Connection) -> Iterator[None]:
+    """Writes that stand or fall together inside a longer write, such as one item's row
+    and its links: an error rolls back only them, and is raised. The caller commits.
+    Opens a transaction if none is open, so leaving does not commit."""
+    if not conn.in_transaction:
+        conn.execute("BEGIN")
+    conn.execute("SAVEPOINT item_writes")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK TO item_writes")
+        conn.execute("RELEASE item_writes")
+        raise
+    conn.execute("RELEASE item_writes")
+
+
+@contextmanager
 def write_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """One short write: take the lock (see ``begin_write``), commit, or roll back on error.
 
