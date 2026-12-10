@@ -40,6 +40,27 @@ def known_like(conn: sqlite3.Connection, item_id: int, when: datetime, source: s
     return False
 
 
+def video_item(conn: sqlite3.Connection, video_id: str, when: datetime | None = None) -> int:
+    """The id of the video's ``history:`` item, made if LeStash doesn't hold the video, as
+    a like makes it: no title yet, and dated ``when``. A later watch, like or API sync
+    fills it in. The caller commits."""
+    source_id = VIDEO + video_id
+    conn.execute(
+        "INSERT OR IGNORE INTO items (source_type, source_id, url, content, created_at, "
+        "is_own_content, metadata) VALUES ('youtube', ?, ?, '', ?, 0, ?)",
+        (
+            source_id,
+            f"https://www.youtube.com/watch?v={video_id}",
+            when.isoformat(" ") if when else None,
+            dump_metadata({"video_id": video_id, "source_subtype": "history", "source": "takeout"}),
+        ),
+    )
+    row = conn.execute(
+        "SELECT id FROM items WHERE source_type = 'youtube' AND source_id = ?", (source_id,)
+    ).fetchone()
+    return int(row[0])
+
+
 def _metadata(text: str | None) -> dict[str, Any]:
     with suppress(TypeError, json.JSONDecodeError):
         value = json.loads(text) if text else {}

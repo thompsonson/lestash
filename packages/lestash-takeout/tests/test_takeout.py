@@ -845,3 +845,64 @@ def test_same_titled_artifacts_in_two_parts_are_written_once_named(
         (f"{ART}/Board metadata", 1, 3),
         (f"{ART}/Board metadata(1)", 5, 4),
     ]
+
+
+# --- YouTube comments (#478) ---------------------------------------------------------------
+
+COMMENTS_CSV = (
+    "﻿Comment ID,Channel ID,Comment create timestamp,Price,Parent comment ID,Post ID,"
+    "Video ID,Comment text,Top-level comment ID\n"
+    'UgzA.Az1,UCx,2026-12-09T10:00:00.123456+00:00,,UgzA,,AAAAAAAAAAA,"{""text"":""a reply""}",'
+    "UgzA\n"
+    'UgzA,UCx,2026-12-01T10:00:00+00:00,,,,AAAAAAAAAAA,"{""text"":""a comment""}",UgzA\n'
+)
+COMMENTS = {"Takeout/YouTube and YouTube Music/comments/comments.csv": COMMENTS_CSV}
+
+
+def test_a_zip_an_older_importer_found_nothing_in_is_read_for_its_comments(
+    test_db, tmp_path, monkeypatch
+) -> None:
+    """The bump to IMPORTER_VERSION 5 reads again the part with comments.csv that version
+    4 recorded as unrecognized; an imported part is not read again."""
+    from lestash.core.database import save_checkpoint
+
+    name = "takeout-20261209T182356Z-1-001.zip"
+    drive = _drive_of(
+        monkeypatch,
+        {
+            "c": (name, _zip(tmp_path / "c.zip", COMMENTS)),
+            "n": ("takeout-20261209T182356Z-1-002.zip", _zip(tmp_path / "n.zip", NOTEBOOK)),
+        },
+    )
+    with get_connection(test_db) as conn:
+        save_checkpoint(conn, "takeout", "c", {"status": "unrecognized", "importer_version": 4})
+        save_checkpoint(conn, "takeout", "n", {"status": "imported", "importer_version": 4})
+        conn.commit()
+    _sync()
+    assert [p.name for p in drive.downloaded] == [name]
+    assert _state(test_db)["c"]["status"] == "imported"
+    assert {"comment:UgzA", "comment:UgzA.Az1", "history:AAAAAAAAAAA"} <= set(_items(test_db))
+
+
+def test_a_kill_inside_a_zips_comments_leaves_none_of_them(test_db, tmp_path, monkeypatch) -> None:
+    """R-3.4: the zip's comments are written with its imported mark, so a kill partway
+    leaves no comment and no mark, and the zip is read again in full."""
+    _drive_of(
+        monkeypatch,
+        {"c": ("takeout-20261209T182356Z-1-001.zip", _zip(tmp_path / "c.zip", COMMENTS))},
+    )
+    real_parse = source.parse_zip
+
+    class Explode(list):
+        def __iter__(self):
+            yield self[0]
+            raise KeyboardInterrupt("killed between two comments")
+
+    monkeypatch.setattr(source, "parse_zip", lambda path: (Explode(real_parse(path)[0]), "youtube"))
+    with pytest.raises(KeyboardInterrupt):
+        _sync()
+    assert _state(test_db) == {}
+    assert _items(test_db) == []
+    monkeypatch.setattr(source, "parse_zip", real_parse)
+    _sync()
+    assert {"comment:UgzA", "comment:UgzA.Az1"} <= set(_items(test_db))

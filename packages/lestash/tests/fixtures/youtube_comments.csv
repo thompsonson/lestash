@@ -1,0 +1,6 @@
+﻿Comment ID,Channel ID,Comment create timestamp,Price,Parent comment ID,Post ID,Video ID,Comment text,Top-level comment ID
+Ugzother1AaBbCc.AzReply1,UCsyntheticOwner0000000,2026-12-09T10:00:00.123456+00:00,,Ugzother1AaBbCc,,BBBBBBBBBBB,"{""text"":""@someone"",""mention"":{""externalChannelId"":""UCsyntheticOther0000000""}},{""text"":"" good point, thanks""}",Ugzother1AaBbCc
+UgzOwn1AaBbCc.AzReply2,UCsyntheticOwner0000000,2026-06-01T09:00:00+00:00,,UgzOwn1AaBbCc,,AAAAAAAAAAA,"{""text"":""Following up on my own comment.""}",UgzOwn1AaBbCc
+UgzOwn1AaBbCc,UCsyntheticOwner0000000,2026-05-01T08:00:00.5+00:00,,,,AAAAAAAAAAA,"{""text"":""A synthetic top-level comment.\nSecond line.""}",UgzOwn1AaBbCc
+UgzPost1AaBbCc,UCsyntheticOwner0000000,2025-12-01T12:00:00+00:00,,,UgkxSyntheticPost1,,"{""text"":""A comment on a community post""}",UgzPost1AaBbCc
+UgzOld1AaBbCc,UCsyntheticOwner0000000,2010-12-24T10:00:00Z,,,,CCCCCCCCCCC,"{""text"":""An old comment, with \""quotes\"", and commas""}",UgzOld1AaBbCc

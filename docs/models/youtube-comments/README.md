@@ -2,7 +2,8 @@
 
 A model of [YouTube comments](../../behaviours/youtube-comments.md), B-1 to B-5, and its
 [mechanism](../../behaviours/youtube-comments-mechanism.md). B-6, reading an export
-already imported, is a choice of mechanism and is not modelled.
+already imported, is not modelled; the owner dropped it on 10 Dec 2026,
+[on #478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7586768549).
 
 ## Files
 
@@ -40,19 +41,20 @@ already imported, is a choice of mechanism and is not modelled.
 
 ## Conformance list
 
-Each rule gets one test.
+Each rule gets one test, in `packages/lestash/tests/test_youtube_comments.py`. Its
+fixture is synthetic rows shaped like the real file.
 
 | Rule | Model | Test |
 |---|---|---|
-| R-1.2 every comment's video has an item | `UnderVideo` | a comment on an unwatched video |
-| R-1.4 every comment in a read export is held | `AllHeld` | the 22 Jan 2026 file's 79 rows |
-| R-2.2 a reply's link reaches an item | `RepliesReach` | a reply to someone else's comment |
-| R-2.3 no stub for a held comment; its replies link to the comment | `NoStubForHeld`, `LinksToHeld` | a reply's row before the row of the comment it answers |
-| R-3.1, R-3.3 one item per comment, found by id | `OneItemPerComment` | two exports with the same comment, its text edited |
-| R-3.2 reading again changes nothing | `RereadLeavesAlone` | read one export twice |
-| R-4.2 text from the newest export | `NewestText` | the newer export read before the older |
-| R-4.3 earlier text kept in history | `HistoryKept` | an edited comment's item history |
-| R-5.1 a held comment stays | `NeverLost` | a later export lacks a comment |
+| R-1.2 every comment's video has an item | `UnderVideo` | `test_a_comment_on_an_unwatched_video_is_under_a_video_item` |
+| R-1.4 every comment in a read export is held | `AllHeld` | `test_every_row_of_the_file_is_a_comment_item` |
+| R-2.2 a reply's link reaches an item | `RepliesReach` | `test_a_reply_to_someone_elses_comment_links_to_its_stub` |
+| R-2.3 no stub for a held comment; its replies link to the comment | `NoStubForHeld`, `LinksToHeld` | `test_a_reply_read_before_its_comment_links_to_the_comment` |
+| R-3.1, R-3.3 one item per comment, found by id | `OneItemPerComment` | `test_two_exports_of_an_edited_comment_make_one_item` |
+| R-3.2 reading again changes nothing | `RereadLeavesAlone` | `test_reading_an_export_again_changes_nothing` |
+| R-4.2 text from the newest export | `NewestText` | `test_an_older_export_read_after_a_newer_keeps_the_newer_text` |
+| R-4.3 earlier text kept in history | `HistoryKept` | `test_an_edited_comments_earlier_text_is_in_its_history` |
+| R-5.1 a held comment stays | `NeverLost` | `test_a_comment_a_newer_export_lacks_stays` |
 
 ## Results
 

@@ -91,3 +91,35 @@ def test_an_uploaded_takeout_records_its_watches_as_activities(client, test_conf
     assert [(a["verb"], a["occurred_at"]) for a in data["activities"]] == [
         ("watched", "2026-01-01T10:00:00Z")
     ]
+
+
+def test_an_uploaded_takeout_with_comments_links_its_replies(client, test_config) -> None:
+    """#478: an upload stores YouTube comments as the sync does, by link_stored."""
+    rows = (
+        "﻿Comment ID,Channel ID,Comment create timestamp,Price,Parent comment ID,"
+        "Post ID,Video ID,Comment text,Top-level comment ID\n"
+        'UgzA.Az1,UCx,2026-12-09T10:00:00+00:00,,UgzA,,AAAAAAAAAAA,"{""text"":""a reply""}",UgzA\n'
+        'UgzA,UCx,2026-12-01T10:00:00+00:00,,,,AAAAAAAAAAA,"{""text"":""a comment""}",UgzA\n'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("Takeout/YouTube and YouTube Music/comments/comments.csv", rows)
+    upload = {
+        "file": (
+            "takeout-20261209T182356Z-1-001.zip",
+            io.BytesIO(buf.getvalue()),
+            "application/zip",
+        )
+    }
+    assert client.post("/api/import", files=upload).status_code == 200
+    with get_connection(test_config) as conn:
+        links = conn.execute(
+            "SELECT f.source_id, t.source_id FROM item_links l JOIN items f ON f.id = l.from_id "
+            "JOIN items t ON t.id = l.to_id WHERE l.kind = 'in_reply_to'"
+        ).fetchall()
+        video = conn.execute(
+            "SELECT id FROM items WHERE source_id = 'history:AAAAAAAAAAA'"
+        ).fetchone()[0]
+    assert [tuple(link) for link in links] == [("comment:UgzA.Az1", "comment:UgzA")]
+    data = client.get(f"/api/items/{video}/activities").json()
+    assert sorted(a["verb"] for a in data["activities"]) == ["commented", "commented"]

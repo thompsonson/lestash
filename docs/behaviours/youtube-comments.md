@@ -99,22 +99,16 @@ An export is one Google Takeout export, in one or more zip parts on Drive.
 - **Mechanism lives in:** [mechanism, Edits](youtube-comments-mechanism.md#edits).
 - **Rules:**
   - R-5.1 (safety): A comment once held stays held.
-- **Open:** whether LeStash marks a comment that a newer export lacks as deleted on YouTube.
+- **Decided:** a comment a newer export lacks stays in LeStash, with no "deleted" mark.
+  The owner, 10 Dec 2026,
+  [on #478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7586768549).
 
-### B-6 — An export already read gives up its comments
+## Dropped
 
-- **Observed behaviour:** the comments in the 22 Jan 2026 export reach LeStash, though
-  LeStash read that export before it knew about comments.
-- **Done when:** the 79 comments are held, with no new export requested.
-- **Settled in:** `evolving`.
-- **Mechanism lives in:** [mechanism, Reading old exports](youtube-comments-mechanism.md#reading-old-exports).
-- **Rules:**
-  - R-6.1 (example): After the change, the 79 comments from the 22 Jan 2026 export are
-    held.
-- **Open:** how LeStash reads an export it has already imported. The mechanism doc lists
-  the choices. That export is already marked imported for its watch history, so the
-  choice must also record that its comments were read. Otherwise a crash partway through,
-  or a second read, isn't covered by R-3.4.
+- **B-6, an export already read gives up its comments: dropped.** No re-reading of
+  exports already imported. The owner, 10 Dec 2026,
+  [on #478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7586768549):
+  "drop B6". The 9 Dec 2026 export holds all 79 comments of the 22 Jan 2026 export.
 
 ## Not in scope
 

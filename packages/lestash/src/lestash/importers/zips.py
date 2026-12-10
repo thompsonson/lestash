@@ -1,10 +1,11 @@
-"""Zip importers: Google Takeout (Keep, Gemini, NotebookLM, YouTube history), Claude, Mistral,
-JSON.
+"""Zip importers: Google Takeout (Keep, Gemini, NotebookLM, YouTube history and comments),
+Claude, Mistral, JSON.
 
 Shared by the server's import routes and the Takeout source plugin.
 """
 
 import contextlib
+import csv
 import json
 import logging
 import re
@@ -17,6 +18,7 @@ from lestash.importers.claude_export import detect_claude_zip, parse_claude_zip
 from lestash.importers.gemini_activity import parse_gemini_activity
 from lestash.importers.json_items import parse_json_items
 from lestash.importers.mistral import detect_mistral_zip, parse_mistral_zip
+from lestash.importers.youtube_comments import COMMENTS_FILE, parse_comments
 from lestash.importers.youtube_history import parse_search_history, parse_watch_history
 
 logger = logging.getLogger(__name__)
@@ -26,10 +28,11 @@ logger = logging.getLogger(__name__)
 #   2: + YouTube watch/search history; several Takeout products per zip
 #   3: + Gemini Apps activity (chats with prompt and reply turns, Canvas documents)
 #   4: + YouTube activity (My Activity: watches, searches, likes, dislikes, shares)
+#   5: + YouTube comments (comments.csv, #478)
 # The Claude data export (#88) needed no bump: the Takeout sync reads only Drive files
 # named takeout-*, so no zip it found nothing in can be one, and a bump would download
 # every unrecognised Takeout part again.
-IMPORTER_VERSION = 4
+IMPORTER_VERSION = 5
 
 
 class CorruptZip(ValueError):
@@ -37,9 +40,11 @@ class CorruptZip(ValueError):
     with nothing recognisable inside."""
 
 
-def parse_zip(data: bytes | Path):
+def parse_zip(data: bytes | Path, name: str | None = None):
     """Parse a ZIP file (bytes or a path on disk), detecting the format from contents.
 
+    ``name``: the zip's file name, for bytes; a path's own name is used otherwise. A
+    Takeout part's name says when its export was requested (YouTube comments use it).
     Returns (items, source_type). Raises ValueError if nothing recognizable is inside,
     and its subclass CorruptZip if the file can't be read as a zip.
     """
@@ -62,6 +67,7 @@ def parse_zip(data: bytes | Path):
             nlm_files = [n for n in names if "NotebookLM" in n and not n.endswith("/")]
             youtube_history = [n for n in names if YOUTUBE_HISTORY.match(n)]
             gemini_activity = [n for n in names if GEMINI_ACTIVITY.match(n)]
+            youtube_comments = [n for n in names if COMMENTS_FILE.match(n)]
 
             found: list[tuple[str, list]] = []
             if keep_files:
@@ -74,6 +80,11 @@ def parse_zip(data: bytes | Path):
                 found.append(("youtube", _parse_youtube_history_zip(zf, youtube_history)))
             if gemini_activity:
                 found.append(("gemini", _parse_gemini_activity_zip(zf, gemini_activity)))
+            if youtube_comments:
+                # After the history above, so a zip's videos are stored before its comments
+                export = data.name if isinstance(data, Path) else name
+                comments = [c for n in youtube_comments for c in _parse_comments(zf, n, export)]
+                found.append(("youtube", comments))
             if found:
                 all_items = [item for _, items in found for item in items]
                 kinds = {kind for kind, _ in found}
@@ -132,6 +143,14 @@ def _parse_gemini_activity_zip(zf, activity_files):
         if isinstance(entries, list):
             items.extend(parse_gemini_activity(entries))
     return items
+
+
+def _parse_comments(zf, name: str, export: str | None) -> list:
+    try:
+        return parse_comments(zf.read(name), export)
+    except (UnicodeDecodeError, csv.Error):
+        logger.warning(f"Could not read YouTube comments file: {name}")
+        return []
 
 
 def _parse_youtube_history_zip(zf, history_files):

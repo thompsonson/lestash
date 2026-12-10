@@ -30,7 +30,7 @@ from lestash.core.extract import content_on_import
 from lestash.core.import_reminders import record_import
 from lestash.core.links import find_links, store_links
 from lestash.core.pdfs import link_copies
-from lestash.importers import merge_with_stored
+from lestash.importers import link_stored, merge_with_stored
 from lestash.models.item import ItemCreate
 from lestash.models.sync import SyncCheckpoint
 
@@ -290,6 +290,7 @@ class SyncStore:
             )
             item_id = stored[0]
         record_activities(self.conn, item_id, item.activities)
+        link_stored(self.conn, item, item_id)
         self.source_types.add(item.source_type)
         # item_media has no FTS index, so this count isn't moved by FTS5 flushing its
         # buffered writes, as total_changes around the upsert would be

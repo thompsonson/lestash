@@ -93,6 +93,8 @@ def item_kind(
         subtype = _text(metadata, "source_subtype")
         if subtype == "post":
             return "post"
+        if subtype == "comment":
+            return "comment"
         if subtype == "search":
             return "search"
         if _text(metadata, "type") == "transcript":
@@ -160,6 +162,7 @@ KIND_SQL = f"""CASE
         CASE WHEN parent_id IS NULL THEN 'post' ELSE 'comment' END
     WHEN source_type = 'youtube' THEN CASE
         WHEN {_m("source_subtype")} = 'post' THEN 'post'
+        WHEN {_m("source_subtype")} = 'comment' THEN 'comment'
         WHEN {_m("source_subtype")} = 'search' THEN 'search'
         WHEN {_m("type")} = 'transcript' THEN 'transcript'
         ELSE 'video' END
