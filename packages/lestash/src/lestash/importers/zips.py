@@ -146,11 +146,12 @@ def _parse_gemini_activity_zip(zf, activity_files):
 
 
 def _parse_comments(zf, name: str, export: str | None) -> list:
+    """An unreadable comments file fails the whole zip, so the sync records it failed and
+    tries it again; dropping it would mark the zip imported without its comments (R-1.4)."""
     try:
         return parse_comments(zf.read(name), export)
-    except (UnicodeDecodeError, csv.Error):
-        logger.warning(f"Could not read YouTube comments file: {name}")
-        return []
+    except (UnicodeDecodeError, csv.Error) as e:
+        raise CorruptZip(f"Could not read YouTube comments file {name}: {e}") from e
 
 
 def _parse_youtube_history_zip(zf, history_files):

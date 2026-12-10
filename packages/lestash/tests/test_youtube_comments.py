@@ -16,7 +16,7 @@ import lestash.importers.merge as merge
 import pytest
 from lestash.core.database import get_connection
 from lestash.core.sync import SyncStore
-from lestash.importers import parse_zip
+from lestash.importers import CorruptZip, parse_zip
 from lestash.importers.youtube_comments import comment_text, parse_comments
 from lestash.models.item import ItemCreate
 
@@ -309,3 +309,15 @@ def test_a_reply_whose_link_fails_is_not_stored(test_db, tmp_path, monkeypatch) 
         _read(test_db, tmp_path, NEWER, _csv([_row(OWN, "hello", video="EEEEEEEEEEE")]))
     assert _item(test_db, f"comment:{OWN}") is None
     assert _item(test_db, "history:EEEEEEEEEEE") is None
+
+
+def test_an_unreadable_comments_file_fails_the_zip_so_it_is_read_again(tmp_path) -> None:
+    """R-1.4: a comments file that can't be decoded fails the zip, rather than letting it
+    be marked imported without its comments."""
+    path = tmp_path / "takeout-20261209T182356Z-1-001.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "Takeout/YouTube and YouTube Music/comments/comments.csv", b"Comment ID\n\xff\xfe\x00"
+        )
+    with pytest.raises(CorruptZip, match="comments"):
+        parse_zip(path, path.name)

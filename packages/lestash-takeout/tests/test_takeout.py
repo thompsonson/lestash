@@ -885,8 +885,9 @@ def test_a_zip_an_older_importer_found_nothing_in_is_read_for_its_comments(
 
 
 def test_a_kill_inside_a_zips_comments_leaves_none_of_them(test_db, tmp_path, monkeypatch) -> None:
-    """R-3.4: the zip's comments are written with its imported mark, so a kill partway
-    leaves no comment and no mark, and the zip is read again in full."""
+    """R-3.4: each comment is written whole in its own savepoint, and the zip's mark comes
+    in the sync's last write, so a kill partway leaves no half-written comment and no
+    mark, and the zip is read again in full."""
     _drive_of(
         monkeypatch,
         {"c": ("takeout-20261209T182356Z-1-001.zip", _zip(tmp_path / "c.zip", COMMENTS))},
