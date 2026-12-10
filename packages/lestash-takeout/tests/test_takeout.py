@@ -884,7 +884,7 @@ def test_a_zip_an_older_importer_found_nothing_in_is_read_for_its_comments(
     assert {"comment:UgzA", "comment:UgzA.Az1", "history:AAAAAAAAAAA"} <= set(_items(test_db))
 
 
-def test_a_kill_inside_a_zips_comments_leaves_none_of_them(test_db, tmp_path, monkeypatch) -> None:
+def test_a_kill_partway_through_a_zip_leaves_no_mark_and_it_is_read_again(test_db, tmp_path, monkeypatch) -> None:
     """R-3.4: each comment is written whole in its own savepoint, and the zip's mark comes
     in the sync's last write, so a kill partway leaves no half-written comment and no
     mark, and the zip is read again in full."""
@@ -903,6 +903,7 @@ def test_a_kill_inside_a_zips_comments_leaves_none_of_them(test_db, tmp_path, mo
     with pytest.raises(KeyboardInterrupt):
         _sync()
     assert _state(test_db) == {}
+    # Here the kill comes before the sync's first write, so nothing is held yet
     assert _items(test_db) == []
     monkeypatch.setattr(source, "parse_zip", real_parse)
     _sync()
