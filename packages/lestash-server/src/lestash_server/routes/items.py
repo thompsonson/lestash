@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from lestash.core.activities import record_saved
 from lestash.core.agents import agents_for
 from lestash.core.blobs import adopt_media
@@ -541,9 +541,31 @@ def suggest_items(
 SAVED_SOURCES = ("share", "image")
 
 
+def _youtube_post_of(url: str | None) -> str | None:
+    """The YouTube community post a shared link is to, if lestash-youtube is installed."""
+    try:
+        from lestash_youtube.posts import post_id_from_url
+    except ImportError:
+        return None
+    return post_id_from_url(url)
+
+
+def _fetch_youtube_post(item_id: int) -> None:
+    """Turn a share of a YouTube post's link into the post (#489). After the answer, as
+    it fetches a page and images; a failure leaves the share as it is, and is logged."""
+    from lestash_youtube.posts import enrich_share
+
+    try:
+        outcome = enrich_share(item_id, config=get_config())
+        logger.info("Share %d of a YouTube post: %s", item_id, outcome)
+    except Exception:
+        logger.exception("Could not fetch the YouTube post of share %d", item_id)
+
+
 @router.post("", response_model=ItemResponse, status_code=201)
-def create_item(body: ItemCreateRequest):
-    """Create a single item."""
+def create_item(body: ItemCreateRequest, background: BackgroundTasks):
+    """Create a single item. A share of a YouTube post's link becomes the post, after
+    the answer (#489)."""
     metadata_json = dump_metadata(body.metadata) if body.metadata else None
     source_id = body.source_id or body.url
     created_at = body.created_at or datetime.now(UTC)
@@ -589,6 +611,8 @@ def create_item(body: ItemCreateRequest):
             # Shared into LeStash, or an image captured: on the Timeline when saved (#357)
             record_saved(conn, row["id"])
             conn.commit()
+        if body.source_type == "share" and _youtube_post_of(body.url):
+            background.add_task(_fetch_youtube_post, row["id"])
         return enrich_item(conn, Item.from_row(row))
 
 

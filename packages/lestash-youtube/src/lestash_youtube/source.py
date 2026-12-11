@@ -799,6 +799,64 @@ class YouTubeSource(SourcePlugin):
                 f" {video_title or video_id} ({word_count} words)[/green]"
             )
 
+        @app.command("fetch-posts")
+        def fetch_posts_cmd(
+            dry_run: Annotated[
+                bool, typer.Option("--dry-run", help="List what would be fetched; change nothing")
+            ] = False,
+        ) -> None:
+            """Fetch the YouTube community posts you shared as links (#489).
+
+            Each share of a youtube.com/post/ link becomes the post: its text, channel
+            and images. Images not yet stored are fetched, and the text in each image
+            not yet read is read once (needs ANTHROPIC_API_KEY). A post that can't be
+            fetched stays a link. Back up the database first.
+            """
+            from lestash.core.config import Config
+            from lestash.core.database import get_connection
+
+            from lestash_youtube import posts
+
+            config = Config.load()
+            with get_connection(config) as conn:
+                shares = posts.shares_of_posts(conn)
+                missing = posts.posts_missing_images(conn)
+                unread = posts.posts_with_unread_images(conn)
+            if dry_run:
+                for share in shares:
+                    console.print(
+                        f"would fetch post {share.post_id} for share {share.item_id}: "
+                        f"{share.title or ''}"
+                    )
+                for item_id, _post in missing:
+                    console.print(f"would fetch the missing images of post item {item_id}")
+                for item_id in unread:
+                    console.print(f"would read the text in the images of item {item_id}")
+                console.print(
+                    f"{len(shares)} shares to fetch, {len(missing)} posts missing images, "
+                    f"{len(unread)} posts with images to read."
+                )
+                return
+            for share in shares:
+                outcome = posts.enrich_share(share.item_id, config=config)
+                if outcome.item_id is None:
+                    console.print(
+                        f"[yellow]share {share.item_id} kept as a link: {outcome.message}[/yellow]"
+                    )
+                else:
+                    console.print(
+                        f"share {share.item_id} → post item {outcome.item_id}: "
+                        f"{outcome.images} images, text in the images {outcome.image_text}"
+                    )
+            for item_id, post in missing:
+                got = posts.attach_images(item_id, post, config=config)
+                console.print(f"item {item_id}: {got} missing images stored")
+            with get_connection(config) as conn:
+                unread = posts.posts_with_unread_images(conn)
+            for item_id in unread:
+                status = posts.read_image_text(item_id, config=config)
+                console.print(f"item {item_id}: text in the images {status}")
+
         return app
 
     def sync(self, config: dict) -> Iterator[ItemCreate]:

@@ -35,7 +35,8 @@ export function itemHeader(item, title) {
   html += `<div class="item-view-title" id="item-title-display">${escHtml(title)}</div>`;
   const parts = [kindText(item)];
   const when = dateText(item.created_at || (item.metadata && item.metadata.last_at));
-  if (when) parts.push(when);
+  // A post made from your share: its date is when you shared it (#489)
+  if (when) parts.push(sharedPost(item) ? `Shared ${when}` : when);
   if (item.kind === 'video' && item.metadata && item.metadata.channel_title) parts.push(item.metadata.channel_title);
   const meta = parts.filter(Boolean).map(escHtml);
   meta.splice(1, 0, whereFrom(item));
@@ -61,6 +62,32 @@ export function itemHeader(item, title) {
     html += `<details class="item-prompt"><summary><b>Prompt</b> <span class="clamp">${escHtml(gen.prompt)}</span></summary></details>`;
   }
   return html;
+}
+
+// A YouTube post LeStash made from a share of its link (#489)
+function sharedPost(item) {
+  const m = item.metadata || {};
+  return item.source_type === 'youtube' && m.source_subtype === 'post' && m.source === 'share';
+}
+
+// Where the text read from a post's images starts in its content (lestash_youtube.posts)
+export const IMAGE_TEXT_MARKER = '<!-- text in the images -->';
+
+// Four or more images show as a grid of square previews (#489)
+export const GRID_FROM = 4;
+
+// The text read from a post's images, folded under them: "Text in the images (10
+// images, read 11 Dec 2026)", then "Image n: …" for each image with text. '' if none.
+export function imageTextHtml(item) {
+  const m = item.metadata || {};
+  const entries = Array.isArray(m.image_text) ? m.image_text : [];
+  const shown = entries.filter(e => e && typeof e.text === 'string' && e.text.trim());
+  if (!shown.length) return '';
+  const n = entries.length === 1 ? '1 image' : `${entries.length} images`;
+  const read = dateText(m.image_text_read_at);
+  const paras = shown.map(e => `<p><b>Image ${escHtml(String(e.image))}:</b> ${escHtml(e.text.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+  return `<div class="item-detail-field"><details class="image-text"><summary><label>Text in the images</label> <span class="muted">(${escHtml(n)}${read ? `, read ${escHtml(read)}` : ''})</span></summary>
+    <div class="item-view-content">${paras}</div></details></div>`;
 }
 
 // A Kobo book no longer on the Kobo (#314): "not on the Kobo since 14 Nov 2026".
@@ -133,7 +160,9 @@ const KIND_WORDS = {
 // The content without what the header already shows: a heading repeating the title,
 // and an artifact's "NotebookLM audio overview" line and raw **option:** lines
 export function cleanContent(item, title, { dropFirstLine = false } = {}) {
-  let text = splitFrontMatter(item.content || '').body;
+  // The text read from a post's images follows this marker; it is shown folded under
+  // the images (imageTextHtml), not in the text (#489)
+  let text = splitFrontMatter((item.content || '').split(IMAGE_TEXT_MARKER)[0]).body;
   const lines = text.trim().split('\n');
   if (dropFirstLine) lines.shift();
   const first = lines.findIndex(l => l.trim());

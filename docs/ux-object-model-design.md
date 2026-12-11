@@ -869,3 +869,25 @@ Tasks, on the phone then the desktop:
 - Authors are People, linked in order; a change to them is in the paper's history. The
   owner, 6 Dec 2026: "Authors let's create people." See
   [Papers mechanism, Details](behaviours/papers-mechanism.md#details).
+
+## ORCA round 6: shared YouTube posts (11 Dec 2026)
+
+Round 6 takes one changed screen, the item page of a shared YouTube post (#489), through
+the ORCA steps. The behaviours are [YouTube post shares](behaviours/youtube-post-shares.md);
+terms are in the [glossary](glossary.md).
+
+- **Objects:** no new object. A shared post is an Item of kind Post, from YouTube. Its
+  images are its Files. Its channel is a Person, as a video's channel is.
+- **Relationships:** Post made by Person (the channel), shown as "by" and the channel's name and under
+  People; Post has File (each image), shown in its gallery.
+- **Calls to action:** open the original post; tap an image to open it full size; open
+  "Text in the images". Nothing new to edit.
+- **Attributes, in order:** title (the share's own); "Post · YouTube · Shared 11 Dec 2026 ·
+  by Brevin & KD · open original"; the post's text; the images; "Text in the images
+  (10 images, read 11 Dec 2026)", closed.
+- **Image grid:** an item showing four or more images shows square previews, three across
+  on a phone and up to six on a desktop. Fewer images stay as they were.
+- **Decided:** mock-ups (step 2) shown on a private review page, 11 Dec 2026, with option
+  A (the existing gallery) and option B (the grid). Recommended B, the text in the images,
+  and fetching the three older shares once; the owner answered "I agree"
+  ([#489](https://github.com/thompsonson/lestash/issues/489)).

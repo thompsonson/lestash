@@ -32,6 +32,7 @@ import {
 import {
   itemHeader, cleanContent, itemPlayer, wireTranscript, reactionsLine, wireReactions,
   renderParts, addPart, clearParts, chatParts, PARTS_QUERY, PARTS_LOAD_FAILED, titleOnce,
+  imageTextHtml, GRID_FROM,
 } from './objects/item/page.js';
 import { selfName, selfReady } from './objects/person/self.js';
 import { setSheet, onSheetClose } from './sheet.js';
@@ -422,10 +423,16 @@ function renderItemView(item) {
   const olderMedia = shownMedia.filter(m => m.superseded_at && m.available)
     .sort((a, b) => String(b.superseded_at).localeCompare(String(a.superseded_at)));
   if (visibleMedia.length > 0) {
-    html += '<div class="item-media-gallery">';
+    // Four or more images: a grid of square previews, each opening the image full
+    // size; fewer stay as they are (#489)
+    const isImage = m => (m.media_type === 'image' || m.media_type === 'thumbnail') && m.available;
+    const grid = visibleMedia.filter(isImage).length >= GRID_FROM;
+    html += `<div class="item-media-gallery${grid ? ' grid' : ''}">`;
     for (const m of visibleMedia) {
-      if ((m.media_type === 'image' || m.media_type === 'thumbnail') && m.available) {
-        html += `<img src="${getApiBase()}${escHtml(m.serve_url)}" alt="${escHtml(m.alt_text || '')}">`;
+      if (isImage(m)) {
+        const src = `${getApiBase()}${escHtml(m.serve_url)}`;
+        const img = `<img src="${src}" alt="${escHtml(m.alt_text || '')}">`;
+        html += grid ? `<a class="grid-image" href="${src}" target="_blank" rel="noopener">${img}</a>` : img;
       } else if (m.media_type === 'pdf' || (m.media_type === 'source_pdf' && m.available)) {
         // A stored PDF is served here; an unstored one is at its source
         const href = m.available ? getApiBase() + m.serve_url : m.url;
@@ -442,6 +449,7 @@ function renderItemView(item) {
     }
     html += '</div>';
   }
+  html += imageTextHtml(item);
   if (olderMedia.length > 0) {
     html += '<div class="item-detail-field"><label>Earlier versions</label><ul class="media-versions">';
     for (const m of olderMedia) {
