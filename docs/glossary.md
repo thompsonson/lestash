@@ -48,3 +48,15 @@ these words in these senses; a new term is added here first.
 - **Snapshot:** LeStash's read-only copy of the Kobo's files at a plug-in.
 - **Sync:** LeStash's import of one plug-in's snapshot, its annotated states and its Jelu
   update.
+
+## Shares
+
+- **Share:** a link, text or file the owner sends to LeStash from another app or the
+  capture dialog. Saved as an item of source `share` until LeStash knows what it is.
+- **YouTube post:** a community post on a YouTube channel, at `youtube.com/post/…`: text
+  and images. An item of kind `post` from the `youtube` source. See
+  [YouTube post shares](behaviours/youtube-post-shares.md).
+- **Text in the images:** the words in an item's images, read once by Claude vision and
+  kept with the item, so search finds them.
+- **Image grid:** the item page's square previews of an item's images, used when it
+  shows four or more.
