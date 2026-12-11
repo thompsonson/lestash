@@ -1,8 +1,8 @@
 # YouTube comments: mechanism
 
-How LeStash would meet [YouTube comments](youtube-comments.md), B-1 to B-6. Proposed, for
-the owner's choice where alternatives are listed. The model is in
-[`docs/models/youtube-comments/`](../models/youtube-comments/README.md).
+How LeStash meets [YouTube comments](youtube-comments.md), B-1 to B-5, as built in #478.
+The model is in [`docs/models/youtube-comments/`](../models/youtube-comments/README.md).
+The code is `importers/youtube_comments.py`.
 
 ## The data
 
@@ -24,7 +24,10 @@ the owner's choice where alternatives are listed. The model is in
   reply's id is its thread's id, a dot, then its own. That it stays the same from one export
   to the next is assumed from the API, and is checked when a second export with comments
   arrives.
-- No later export holds the file: the 6 Nov and 13 Nov 2026 exports have no comments.
+- The 6 Nov and 13 Nov 2026 exports have no comments. The 9 Dec 2026 export
+  (`takeout-20261209T182356Z-1-001.zip`) holds 138 rows, Dec 2010 to 9 Dec 2026, 71 of
+  them replies, including all 79 of the 22 Jan export. Its file starts with a UTF-8 byte
+  order mark, and some of its times have microseconds.
 
 ## Comments
 
@@ -39,15 +42,20 @@ the owner's choice where alternatives are listed. The model is in
 - A comment on a community post has the post's item as parent, or a stub for the post.
 - A `commented` activity on the video, at the comment's time.
 - Found again by `source_id`, which holds YouTube's comment id, never by text (B-3).
-- Each zip's comments are written in one transaction, and the zip is marked imported in
-  the same transaction. A crash rolls it all back and the zip is read again (R-3.4).
+- Each comment is written in one transaction (a savepoint), with its link, its stub's
+  merge and its activity. A failure rolls back only that comment (R-3.4).
+- Comments are found by id, so reading a zip again adds nothing twice (R-3.2).
+- The zip is marked imported in the sync's last write for that zip. A crash before then
+  leaves the zip unmarked, and it is read again in full.
 
 ## Replies
 
 - A reply's `parent_id` stays its video, and `in_reply_to` links it to the comment it
   directly answers: `Parent comment ID`, not `Top-level comment ID` (ontology, "a YouTube
   comment … has both"). The thread's first comment is kept in metadata.
-- The comment it answers is the owner's own held comment, or a stub with `comment_id`.
+- The comment it answers is the owner's own held comment, or a stub with `comment_id`:
+  `youtube` / `stub:comment:{id}`. A community post not held is a stub too:
+  `stub:post:{post_id}`, merged into the post's item when the post is stored.
 - A stub is merged into the owner's comment once that comment is held, as LinkedIn's
   comment stubs are; `merge_item` moves the stub's links to the comment.
 
@@ -57,25 +65,18 @@ the owner's choice where alternatives are listed. The model is in
 - A held comment takes a row only when the row's export is newer than the one its text
   came from, and then records that export. When the text changes, the old text goes to
   item history by the existing trigger.
-- A comment absent from a newer export is left as it is (B-5).
+- A comment absent from a newer export is left as it is, with no "deleted" mark (B-5).
+- A zip whose name gives no export time, such as an upload renamed, adds the comments
+  LeStash lacks. Its text never replaces stored text, and a later export's never replaces
+  its text, since neither is known to be newer.
 
-## Reading old exports
+## Reading exports
 
-The Takeout sync never reads a zip again once it is imported. A newer `IMPORTER_VERSION`
-retries only zips that held nothing it knew or that failed. The 22 Jan 2026 export was
-imported for its history, so its comments wait for one of these:
-
-- **A. Re-read every imported Takeout zip once, for comments.** Simple, but downloads
-  every part again: about 25 GB across the exports on Drive today.
-- **B. Re-read only the parts that hold `comments.csv`.** Each part's file list is at its
-  end, read with a ranged download (about 1 MB a part), and only the matching file is
-  fetched. This was tried by hand on 8 Dec 2026 and fetched the 32 KB file from the 1.4 GB
-  part.
-- **C. A command to import one file:** `lestash youtube comments FILE`. The owner fetches
-  the file; nothing is automatic for later exports.
-
-Recommended: B, because later exports then need nothing from the owner. Open, for the
-owner to choose.
+- The Takeout sync reads each zip once. `IMPORTER_VERSION` 5 retries the zips an older
+  importer found nothing in, such as the 9 Dec 2026 part holding `comments.csv`.
+- An export already imported is not read again for its comments: B-6 is dropped. The
+  owner, 10 Dec 2026,
+  [on #478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7586768549).
 
 ## Model
 
@@ -87,5 +88,7 @@ in any order, and a crash during an import. Each of three choices above is neede
 - a newer export's text only (`last-read-wins` breaks R-4.2);
 - a merged stub's links moved to the comment (`links-left-on-stub` breaks R-2.3).
 
-One transaction per zip, as the owner decided (model review r1.4). `rows-kept-after-crash`
-checks only the states between imports, so it doesn't show that one per comment would do.
+The owner's words on transactions (model review r1.4): "we need to state whether we're
+importing via transactions and have idempotency on the data being imported so it doesn't
+get imported twice." The owner did not choose one transaction per zip or per comment. The
+model uses one per zip; the build uses one per comment, as Comments above states.

@@ -237,7 +237,7 @@ The 21 kinds, with counts in the live database on 15 Nov 2026:
 | `video` | Video | YouTube, by default | 67,326 (66,537) | `schema:VideoObject` |
 | `turn` | Turn | Claude, Gemini or Mistral item with a parent | 24,591 (0) | `schema:Message` |
 | `post` | Post | LinkedIn `ugcPosts`, `instantReposts`, `article`, `originalArticles`; top-level Bluesky and Micro.blog; YouTube `source_subtype` post | 3,672 (3,672) | `schema:SocialMediaPosting` |
-| `comment` | Reply | LinkedIn `socialActions/comments`; Bluesky and Micro.blog with a parent | 3,081 (2,661) | `schema:Comment` |
+| `comment` | Reply | LinkedIn `socialActions/comments`; Bluesky and Micro.blog with a parent; YouTube `source_subtype` comment (#478, migration 45) | 3,081 (2,661) | `schema:Comment` |
 | `search` | Search | YouTube `source_subtype` search | 2,495 (2,495) | — |
 | `stub` | Not held | any item with `held = 0` | 2,414 (2,414) | — |
 | `chat` | Chat | Claude, Gemini or Mistral item without a parent; NotebookLM `type` chat | 1,970 (1,944) | `schema:Conversation` |
@@ -256,7 +256,7 @@ The 21 kinds, with counts in the live database on 15 Nov 2026:
 | `email` | Email thread | Gmail; an email without a parent | 10 (10) | `schema:EmailMessage` |
 | `transcript` | Transcript | YouTube `type` transcript | 9 (0) | — |
 
-- A stub's kind says only that LeStash doesn't hold it (review issue 2). What it stands for comes from its metadata: `post_urn` for a post, `comment_urn` for a comment. The Timeline and the stub page read those (#320, #322).
+- A stub's kind says only that LeStash doesn't hold it (review issue 2). What it stands for comes from its metadata: `post_urn` for a post, `comment_urn` for a comment. A YouTube stub has `post_id` or `comment_id` (#478). The Timeline and the stub page read those (#320, #322).
 - A copy of a stub's post you keep is a `note` or an `image` with `metadata.copy_of` (#322).
 - **Containment** (`parent_id`, `part_of`) joins these kinds today. Parent → child, with counts:
   - chat → turn (24,591), note (1);
@@ -332,7 +332,7 @@ Each link kind's allowed ends (its domain and range), with the pairs in the live
 - `in_reply_to` overlaps containment for comments, so a reply has three forms (review issue 3):
   - a LinkedIn comment with a parent has `parent_id` only;
   - one without a parent has `in_reply_to` only;
-  - a YouTube comment, once built (#248), has both.
+  - a YouTube comment has both (#478).
 
 ### Related items (#219, 16 Nov 2026)
 
@@ -964,7 +964,6 @@ Theme (skos:Concept)
   - It is kept unchanged. Faults found in it are filed for the next model, not fixed here: its "Drop then Reconsider" check doesn't require a Drop (thompsonson/atomicguard#659).
 - The rule "a kept theme is a collection per question" in [`ux-object-model-design.md`](ux-object-model-design.md) is replaced.
 - Keep in the app (#422) still asks for a name, but will approve the theme instead of making a collection.
-
 
 ## Intentions (29 Nov 2026)
 

@@ -23,6 +23,7 @@ CASES = [
     ("youtube", {"source_subtype": "liked"}, None, True, "video"),
     ("youtube", {"source_subtype": "post"}, None, True, "post"),
     ("youtube", {"source_subtype": "search"}, None, True, "search"),
+    ("youtube", {"source_subtype": "comment"}, 5, True, "comment"),
     ("youtube", {"type": "transcript"}, 4, True, "transcript"),
     ("arxiv", None, None, True, "paper"),
     ("kobo", {"kind": "store"}, None, True, "book"),
@@ -121,6 +122,35 @@ def test_migration_32_relabels_stored_jelu_items(tmp_path) -> None:
     assert conn.execute("SELECT kind FROM items").fetchone()[0] == "book"
     apply_migrations(conn)
     assert conn.execute("SELECT kind FROM items").fetchone()[0] == "note"
+    assert conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'idx_items_kind'").fetchone()
+    conn.close()
+
+
+def test_migration_45_relabels_stored_youtube_comments(tmp_path) -> None:
+    """A database made before #478 reads a stored YouTube comment as a comment."""
+    from lestash.core.config import Config, GeneralConfig
+    from lestash.core.database import apply_migrations, init_database
+
+    config = Config(general=GeneralConfig(database_path=str(tmp_path / "t.db")))
+    init_database(config)
+    conn = sqlite3.connect(tmp_path / "t.db")
+    # The kind column as it was before migration 45: every YouTube item not a post or
+    # search a video
+    conn.execute("DROP INDEX idx_items_kind")
+    conn.execute("ALTER TABLE items DROP COLUMN kind")
+    conn.execute(
+        "ALTER TABLE items ADD COLUMN kind TEXT GENERATED ALWAYS AS"
+        " (CASE WHEN source_type = 'youtube' THEN 'video' ELSE 'other' END) VIRTUAL"
+    )
+    conn.execute("PRAGMA user_version = 44")
+    conn.execute(
+        "INSERT INTO items (source_type, source_id, content, metadata)"
+        """ VALUES ('youtube', 'comment:Ugz1', 'Hi', '{"source_subtype": "comment"}')"""
+    )
+    conn.commit()
+    assert conn.execute("SELECT kind FROM items").fetchone()[0] == "video"
+    assert apply_migrations(conn) == 1
+    assert conn.execute("SELECT kind FROM items").fetchone()[0] == "comment"
     assert conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'idx_items_kind'").fetchone()
     conn.close()
 

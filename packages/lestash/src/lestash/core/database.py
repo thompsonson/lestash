@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Current schema version - increment when adding migrations
-SCHEMA_VERSION = 44
+SCHEMA_VERSION = 45
 
 # Base schema (version 0) - applied to new databases
 SCHEMA = """
@@ -961,6 +961,13 @@ MIGRATIONS = [
         # Run in apply_migrations, only when the column is missing.
         "",
     ),
+    (
+        45,
+        "YouTube comments get the kind 'comment', not 'video' (#478)",
+        # Run in apply_migrations, as 32: items.kind is generated from KIND_SQL, so a
+        # new rule means dropping the column (and its index) and adding it again.
+        "",
+    ),
 ]
 
 
@@ -1504,7 +1511,7 @@ def _apply_pending_migrations(conn: sqlite3.Connection) -> int:
                     f" GENERATED ALWAYS AS ({KIND_SQL}) VIRTUAL"
                 )
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_items_kind ON items(kind, parent_id)")
-            if version == 32:
+            if version in (32, 45):
                 from lestash.core.kinds import KIND_SQL
 
                 conn.execute("DROP INDEX IF EXISTS idx_items_kind")
@@ -1643,6 +1650,23 @@ def begin_write(conn: sqlite3.Connection) -> None:
         logger.warning("The database stayed locked; trying the write once more")
         time.sleep(LOCK_RETRY_PAUSE_S)
         conn.execute("BEGIN IMMEDIATE")
+
+
+@contextmanager
+def item_savepoint(conn: sqlite3.Connection) -> Iterator[None]:
+    """Writes that stand or fall together inside a longer write, such as one item's row
+    and its links: an error rolls back only them, and is raised. The caller commits.
+    Opens a transaction if none is open, so leaving does not commit."""
+    if not conn.in_transaction:
+        conn.execute("BEGIN")
+    conn.execute("SAVEPOINT item_writes")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK TO item_writes")
+        conn.execute("RELEASE item_writes")
+        raise
+    conn.execute("RELEASE item_writes")
 
 
 @contextmanager

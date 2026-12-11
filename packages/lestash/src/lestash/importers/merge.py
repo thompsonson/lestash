@@ -12,6 +12,8 @@ Upserts replace an item's content and metadata. That is wrong for two kinds of i
 - NotebookLM notes, reports and chats: a child in a part without that JSON has only the
   folder name for its title prefix, and no date. It takes both from its stored notebook,
   and the notebook's children are corrected when the JSON arrives later.
+- YouTube comments (``comment:``): a row's text replaces the stored text only when its
+  export is newer, and the comment goes under its video or post (youtube_comments).
 - Gemini chats from Takeout activity: a chat already saved from the Gemini page or by the
   extension (matched by its exact chat id) keeps its item, title and turns. Takeout adds
   only the prompts that chat lacks, and never replaces a turn. A chat's prompt times are
@@ -23,7 +25,8 @@ first_at and last_at.
 
 Every writer that upserts sync or import items calls ``merge_with_stored`` first, and
 skips the item when it returns False. It then stores the item's activities with
-``record_activities``.
+``record_activities``, and calls ``link_stored`` with the item's id, in the same
+transaction.
 """
 
 import json
@@ -36,6 +39,12 @@ from typing import Any, NamedTuple
 from lestash.core.activities import activity_time, stored_times
 from lestash.importers.gemini_activity import SOURCE as GEMINI_ACTIVITY_SOURCE
 from lestash.importers.gemini_activity import chat_content, prompt_key
+from lestash.importers.youtube_comments import (
+    is_comment,
+    link_comment,
+    merge_post_stub,
+    place_comment,
+)
 from lestash.models.item import ItemCreate
 
 # verb -> count key in metadata
@@ -59,6 +68,9 @@ def merge_with_stored(conn: sqlite3.Connection, item: ItemCreate) -> bool:
         return True
     if item.source_type == "gemini" and metadata.get("source") == GEMINI_ACTIVITY_SOURCE:
         return _merge_gemini(conn, item)
+    if is_comment(item):
+        place_comment(conn, item)
+        return True
     if item.source_type == "youtube" and item.source_id.split(":", 1)[0] in YOUTUBE_KINDS:
         stored = _stored(conn, item)
         if stored:
@@ -70,6 +82,16 @@ def merge_with_stored(conn: sqlite3.Connection, item: ItemCreate) -> bool:
     elif item.source_type == "notebooklm" and metadata.get("type") in NOTEBOOK_CHILD_TYPES:
         _take_from_notebook(conn, item)
     return True
+
+
+def link_stored(conn: sqlite3.Connection, item: ItemCreate, item_id: int) -> None:
+    """After ``item`` is stored as ``item_id``: what needs its id, in the same
+    transaction. A YouTube comment merges the stub that stood for it and links what it
+    answers; a community post merges the stub its comments were under."""
+    if is_comment(item):
+        link_comment(conn, item, item_id)
+    elif item.source_type == "youtube" and (item.source_id or "").startswith("post:"):
+        merge_post_stub(conn, item.source_id or "", item_id)
 
 
 def _stored(conn: sqlite3.Connection, item: ItemCreate) -> dict[str, Any] | None:

@@ -7,13 +7,13 @@ from fastapi import APIRouter, Form, HTTPException, UploadFile
 from lestash.core.activities import record_activities, record_saved
 from lestash.core.agents import link_agents
 from lestash.core.blobs import BlobStore, record_blob, store_root
-from lestash.core.database import dump_metadata, resolve_parent_id
+from lestash.core.database import dump_metadata, item_savepoint, resolve_parent_id
 from lestash.core.import_reminders import record_import
 from lestash.core.links import link_items
 from lestash.core.sync import dedupe_notebooks
 from lestash.core.text_files import SOURCE_TYPE as TEXT_SOURCE
 from lestash.core.text_files import add_text_file, text_format
-from lestash.importers import merge_with_stored, parse_json_items, parse_zip
+from lestash.importers import link_stored, merge_with_stored, parse_json_items, parse_zip
 from lestash.importers.claude_export import (
     BLOCKS_KEY,
     CONTENT_BLOCKS_TYPE,
@@ -91,7 +91,7 @@ async def import_file(
             items = parse_json_items(data)
             source_type = "json"
         elif name.endswith(".zip"):
-            items, source_type = parse_zip(data)
+            items, source_type = parse_zip(data, name=filename)
         elif name.endswith((".html", ".htm")):
             from lestash_server.parsers.html_page import parse_html_page
 
@@ -205,7 +205,14 @@ def _upsert_item(conn, item, parent_id=None):
 
     An existing parent is kept when none is given. The ``_parent_source_id`` marker is
     dropped once the parent is known, and kept otherwise so a later sync can link it.
+    The row, its activities and link_stored() stand or fall together: the caller goes
+    on to the next item after an error, and commits.
     """
+    with item_savepoint(conn):
+        return _write_item(conn, item, parent_id)
+
+
+def _write_item(conn, item, parent_id):
     if not merge_with_stored(conn, item):
         return None  # a stored item already holds it
     metadata = dict(item.metadata) if item.metadata else {}
@@ -259,6 +266,7 @@ def _upsert_item(conn, item, parent_id=None):
     record_activities(
         conn, item_id, [a.model_copy(update={"actor_id": None}) for a in item.activities or []]
     )
+    link_stored(conn, item, item_id)
     return item_id
 
 

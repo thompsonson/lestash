@@ -2,7 +2,8 @@
 
 A model of [YouTube comments](../../behaviours/youtube-comments.md), B-1 to B-5, and its
 [mechanism](../../behaviours/youtube-comments-mechanism.md). B-6, reading an export
-already imported, is a choice of mechanism and is not modelled.
+already imported, is not modelled; the owner dropped it on 10 Dec 2026,
+[on #478](https://github.com/thompsonson/lestash/issues/478#issuecomment-7586768549).
 
 ## Files
 
@@ -40,19 +41,20 @@ already imported, is a choice of mechanism and is not modelled.
 
 ## Conformance list
 
-Each rule gets one test.
+Each rule gets one test, in `packages/lestash/tests/test_youtube_comments.py`. Its
+fixture is synthetic rows shaped like the real file.
 
 | Rule | Model | Test |
 |---|---|---|
-| R-1.2 every comment's video has an item | `UnderVideo` | a comment on an unwatched video |
-| R-1.4 every comment in a read export is held | `AllHeld` | the 22 Jan 2026 file's 79 rows |
-| R-2.2 a reply's link reaches an item | `RepliesReach` | a reply to someone else's comment |
-| R-2.3 no stub for a held comment; its replies link to the comment | `NoStubForHeld`, `LinksToHeld` | a reply's row before the row of the comment it answers |
-| R-3.1, R-3.3 one item per comment, found by id | `OneItemPerComment` | two exports with the same comment, its text edited |
-| R-3.2 reading again changes nothing | `RereadLeavesAlone` | read one export twice |
-| R-4.2 text from the newest export | `NewestText` | the newer export read before the older |
-| R-4.3 earlier text kept in history | `HistoryKept` | an edited comment's item history |
-| R-5.1 a held comment stays | `NeverLost` | a later export lacks a comment |
+| R-1.2 every comment's video has an item | `UnderVideo` | `test_a_comment_on_an_unwatched_video_is_under_a_video_item` |
+| R-1.4 every comment in a read export is held | `AllHeld` | `test_every_row_of_the_file_is_a_comment_item` |
+| R-2.2 a reply's link reaches an item | `RepliesReach` | `test_a_reply_to_someone_elses_comment_links_to_its_stub` |
+| R-2.3 no stub for a held comment; its replies link to the comment | `NoStubForHeld`, `LinksToHeld` | `test_a_reply_read_before_its_comment_links_to_the_comment` |
+| R-3.1, R-3.3 one item per comment, found by id | `OneItemPerComment` | `test_two_exports_of_an_edited_comment_make_one_item` |
+| R-3.2 reading again changes nothing | `RereadLeavesAlone` | `test_reading_an_export_again_changes_nothing` |
+| R-4.2 text from the newest export | `NewestText` | `test_an_older_export_read_after_a_newer_keeps_the_newer_text` |
+| R-4.3 earlier text kept in history | `HistoryKept` | `test_an_edited_comments_earlier_text_is_in_its_history` |
+| R-5.1 a held comment stays | `NeverLost` | `test_a_comment_a_newer_export_lacks_stays` |
 
 ## Results
 
@@ -92,9 +94,10 @@ Model review round 1, 8 Dec 2026:
 - **r1.3: the failure cases are described as they are,** and comments are matched by id. "I
   don't think we want to match comments by their text. We should match them by their ID. I
   think that should be a rule".
-- **r1.4: one transaction per zip, and nothing imported twice.** "we need to state whether
+- **r1.4: state the transactions, and import nothing twice.** "we need to state whether
   we're importing via transactions and have idempotency on the data being imported so it
-  doesn't get imported twice."
+  doesn't get imported twice." The owner did not choose one transaction per zip; the
+  model's `OneTransaction` is a modelling choice. The build uses one per comment.
 - **r1.5: modelled,** since Takeout promises no order. "we need to model this if the data
   can arrive like that".
 - **r1.8: each run records the model's version, start, finish and time taken,** and reports
@@ -110,8 +113,7 @@ Model review round 2, 8 and 9 Dec 2026:
   marked imported, so its comments need their own mark.
 - **r2.1 and r2.2: fixed.** The reachability checks now show their case, and each case's
   run is recorded above.
-- **r2.6: the claim that one transaction per comment would do is dropped.** One per zip
-  stays, as decided in r1.4.
+- **r2.6: the claim that one transaction per comment would do is dropped.**
 - **r2.4: these decisions are on #478,** linked above. The first two round-1 findings, as
   shown to the owner, were r1.1 and r1.6. AllHeld gained strong fairness because an
   export can now be read again, not for r1.1.
