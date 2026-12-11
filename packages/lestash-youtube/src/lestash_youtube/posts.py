@@ -303,12 +303,13 @@ def _post_metadata(post: Post) -> dict[str, Any]:
 
 
 def _add_text(meta: dict[str, Any], key: str, text: Any) -> None:
-    """Keep ``text`` under ``key``, after any text already there that doesn't hold it."""
+    """Keep ``text`` under ``key``, after the text already there, unless that already
+    holds it as whole paragraphs: a share of the same note again adds nothing."""
     if not isinstance(text, str) or not text.strip():
         return
     held = meta.get(key)
     if isinstance(held, str) and held.strip():
-        if text.strip() not in held:
+        if f"\n\n{text.strip()}\n\n" not in f"\n\n{held.strip()}\n\n":
             meta[key] = f"{held}\n\n{text.strip()}"
     else:
         meta[key] = text.strip()

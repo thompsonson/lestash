@@ -452,3 +452,18 @@ def test_r1_4_a_second_share_keeps_the_first_shares_title_and_note(config):
     assert meta["shared_title"] == "Second title"
     assert meta["notes"] == "First note\n\nSecond note"
     assert item["content"].startswith("First note\n\nSecond note\n\n---\n\nFive repos")
+
+
+@pytest.mark.parametrize(
+    ("held", "new", "kept"),
+    [
+        ("Read this first", "first", "Read this first\n\nfirst"),
+        ("One\n\nTwo", "Two", "One\n\nTwo"),
+        ("Same", "Same", "Same"),
+        (None, "New", "New"),
+    ],
+)
+def test_r1_4_a_note_is_added_unless_held_as_a_whole_paragraph(held, new, kept):
+    meta = {"notes": held} if held else {}
+    posts._add_text(meta, "notes", new)
+    assert meta["notes"] == kept
