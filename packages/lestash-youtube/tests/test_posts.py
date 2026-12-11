@@ -219,7 +219,8 @@ def test_r1_4_a_post_already_held_takes_the_share_in(config):
     assert outcome.item_id == held
     assert row(config, share_id) == {}
     item = row(config, held)
-    assert item["title"] == "Interesting repos"
+    assert item["title"] == "Five repos"  # the held item's title stays
+    assert json.loads(item["metadata"])["shared_title"] == "Interesting repos"
     assert item["content"].startswith("Five repos worth a look.")
     with get_connection(config) as conn:
         saved = conn.execute(
@@ -438,3 +439,16 @@ def test_r3_5_a_share_joining_a_post_keeps_the_text_read_from_its_images(config)
             )
         ]
     assert found == [first]
+
+
+def test_r1_4_a_second_share_keeps_the_first_shares_title_and_note(config):
+    first = share(config, notes="First note")
+    posts.enrich_share(first, config=config, **Calls().kw())
+    again = share(config, title="Second title", notes="Second note")
+    posts.enrich_share(again, config=config, **Calls().kw())
+    item = row(config, first)
+    meta = json.loads(item["metadata"])
+    assert item["title"] == "Interesting repos"
+    assert meta["shared_title"] == "Second title"
+    assert meta["notes"] == "First note\n\nSecond note"
+    assert item["content"].startswith("First note\n\nSecond note\n\n---\n\nFive repos")

@@ -302,6 +302,18 @@ def _post_metadata(post: Post) -> dict[str, Any]:
     return {k: v for k, v in fields.items() if v is not None}
 
 
+def _add_text(meta: dict[str, Any], key: str, text: Any) -> None:
+    """Keep ``text`` under ``key``, after any text already there that doesn't hold it."""
+    if not isinstance(text, str) or not text.strip():
+        return
+    held = meta.get(key)
+    if isinstance(held, str) and held.strip():
+        if text.strip() not in held:
+            meta[key] = f"{held}\n\n{text.strip()}"
+    else:
+        meta[key] = text.strip()
+
+
 def shares_of_posts(conn: sqlite3.Connection) -> list[Share]:
     """Shares of a post's link not yet turned into the post's item (B-6)."""
     rows = conn.execute(
@@ -362,20 +374,28 @@ def make_post_item(conn: sqlite3.Connection, share_id: int, post: Post) -> int |
             item_id = share_id
         else:
             # Viewed before, from Takeout, or shared before: the share joins that item
-            held_content, held_raw = conn.execute(
-                "SELECT content, metadata FROM items WHERE id = ?", (held,)
+            held_title, held_content, held_raw = conn.execute(
+                "SELECT title, content, metadata FROM items WHERE id = ?", (held,)
             ).fetchone()
             held_meta = _metadata(held_raw)
-            kept = {k: share_meta[k] for k in ("notes", "shared_text") if share_meta.get(k)}
-            meta = {**held_meta, **_post_metadata(post), **kept}
+            # The held item keeps its title and notes; the share's are added to them,
+            # as a paper already held keeps a new share's (lestash_arxiv.share)
+            meta = {**held_meta, **_post_metadata(post)}
+            for key, text in (
+                ("notes", notes),
+                ("shared_text", share_meta.get("shared_text")),
+                ("shared_title", share_title if held_title else None),
+            ):
+                _add_text(meta, key, text)
+            kept_notes = meta.get("notes") if isinstance(meta.get("notes"), str) else None
+            content = _content(post.text, kept_notes)
             # Text already read from its images stays under the new text, for search
-            content = _content(post.text, notes)
             if IMAGE_TEXT_MARKER in (held_content or ""):
                 section = held_content.split(IMAGE_TEXT_MARKER, 1)[1].strip()
                 content = f"{content}\n\n{IMAGE_TEXT_MARKER}\n\n{section}"
             conn.execute(
                 "UPDATE items SET title = ?, content = ?, author = ?, metadata = ? WHERE id = ?",
-                (title, content, post.channel_name, dump_metadata(meta), held),
+                (held_title or title, content, post.channel_name, dump_metadata(meta), held),
             )
             merge_item(conn, share_id, held)
             item_id = held

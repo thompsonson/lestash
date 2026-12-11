@@ -21,7 +21,9 @@ in #489. The code is `lestash_youtube/posts.py`; the page is
   note, time, place and activities stay. Content is the post's text, after the share's
   note when it has one.
 - A held `post:<id>` item, such as one Takeout's history made, takes the share in instead:
-  its text, channel and title are updated, then `merge_item` moves the share's links,
+  its text and channel are updated, it keeps its title and notes, the share's note is
+  added to its notes and the share's title kept as `shared_title`, as a paper already
+  held does; then `merge_item` moves the share's links,
   activities, tags and collections onto it and deletes the share.
 - A comment stub `stub:post:<id>` (YouTube comments, R-1.3) is merged into the post.
 - The channel becomes a Person through `link_agents`, from `channel_id` and

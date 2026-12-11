@@ -34,7 +34,8 @@ text in the images, image grid. A Person is as in the
     takes the post's first line as its title.
   - R-1.3 (example): the channel is a Person, named as the post's author ("by" and the channel's name).
   - R-1.4 (safety): a post LeStash already holds, such as one viewed in a Takeout export,
-    stays one item: the share joins it, and the share's time is on the Timeline.
+    stays one item: the share joins it, and the share's time is on the Timeline. The held
+    item keeps its title and notes; the share's title and note are added to them.
   - R-1.5 (example): a stub for the post, made by a comment on it, is merged into it.
   - R-1.6 (experience): the item page's header reads
     `Post · YouTube · Shared 11 Dec 2026 · by Brevin & KD · open original`.
