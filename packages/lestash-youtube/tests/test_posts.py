@@ -418,3 +418,23 @@ def test_r6_2_a_dry_run_lists_and_changes_nothing(config, monkeypatch):
     assert result.exit_code == 0, result.output
     assert f"would fetch post {POST_ID} for share {share_id}" in result.output
     assert row(config, share_id) == before
+
+
+def test_r3_5_a_share_joining_a_post_keeps_the_text_read_from_its_images(config):
+    first = share(config)
+    posts.enrich_share(first, config=config, **Calls().kw())
+    again = share(config, title="Shared again")
+    calls = Calls()
+    assert posts.enrich_share(again, config=config, **calls.kw()).item_id == first
+    assert calls.read == []  # nothing read again
+    content = row(config, first)["content"]
+    assert content.count(posts.IMAGE_TEXT_MARKER) == 1
+    assert "Image 2: repo-2 zanzibarquux" in content
+    with get_connection(config) as conn:
+        found = [
+            r[0]
+            for r in conn.execute(
+                "SELECT rowid FROM items_fts WHERE items_fts MATCH 'zanzibarquux'"
+            )
+        ]
+    assert found == [first]

@@ -362,14 +362,20 @@ def make_post_item(conn: sqlite3.Connection, share_id: int, post: Post) -> int |
             item_id = share_id
         else:
             # Viewed before, from Takeout, or shared before: the share joins that item
-            held_meta = _metadata(
-                conn.execute("SELECT metadata FROM items WHERE id = ?", (held,)).fetchone()[0]
-            )
+            held_content, held_raw = conn.execute(
+                "SELECT content, metadata FROM items WHERE id = ?", (held,)
+            ).fetchone()
+            held_meta = _metadata(held_raw)
             kept = {k: share_meta[k] for k in ("notes", "shared_text") if share_meta.get(k)}
             meta = {**held_meta, **_post_metadata(post), **kept}
+            # Text already read from its images stays under the new text, for search
+            content = _content(post.text, notes)
+            if IMAGE_TEXT_MARKER in (held_content or ""):
+                section = held_content.split(IMAGE_TEXT_MARKER, 1)[1].strip()
+                content = f"{content}\n\n{IMAGE_TEXT_MARKER}\n\n{section}"
             conn.execute(
                 "UPDATE items SET title = ?, content = ?, author = ?, metadata = ? WHERE id = ?",
-                (title, _content(post.text, notes), post.channel_name, dump_metadata(meta), held),
+                (title, content, post.channel_name, dump_metadata(meta), held),
             )
             merge_item(conn, share_id, held)
             item_id = held
