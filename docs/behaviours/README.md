@@ -11,6 +11,7 @@ is not changed to fit the mechanism.
 | Reading on the Kobo | [`kobo-reading.md`](kobo-reading.md), B-1 to B-5; builds on Papers | [`kobo-reading-mechanism.md`](kobo-reading-mechanism.md) |
 | YouTube comments | [`youtube-comments.md`](youtube-comments.md), B-1 to B-5 | [`youtube-comments-mechanism.md`](youtube-comments-mechanism.md) |
 | YouTube post shares | [`youtube-post-shares.md`](youtube-post-shares.md), B-1 to B-6 | [`youtube-post-shares-mechanism.md`](youtube-post-shares-mechanism.md) |
+| Media files | [`media-files.md`](media-files.md), B-1 to B-4 | [`media-files-mechanism.md`](media-files-mechanism.md) |
 
 ## How a change goes
 
