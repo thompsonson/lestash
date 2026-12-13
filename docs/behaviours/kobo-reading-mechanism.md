@@ -72,11 +72,15 @@ are still to be removed.
 
 **As built in #491:**
 
-- A state whose bytes the paper already has adds no version and no activity. "Already
-  has" means its current PDF or any earlier version (`source_pdf` or
-  `source_pdf_version`), by SHA-256. The state is still recorded as read.
-- So a second, clean copy of a paper, whose first state is the original bytes, never
-  replaces the annotated PDF. This is how R-2.4 holds when a paper has two copies.
+- A state adds no version and no activity when its bytes equal the copy record's
+  SHA-256 (the bytes LeStash copied to that path), or the paper's current PDF. It is
+  still recorded as read.
+- The glossary defines an annotated state as a copy's bytes "after the owner drew on
+  it"; a copy still holding the copied bytes was never drawn on. R-2.4: "A plug-in
+  where a copy's bytes did not change adds no version."
+- So a second, clean copy of a paper never replaces the annotated PDF.
+- Any other state is the next version, even when its bytes match an earlier version
+  (R-2.3: the newest is the current PDF).
 
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).

@@ -374,3 +374,21 @@ def test_pen_notes_on_the_second_copy_are_the_next_version(device, test_db, pape
         assert _versions(conn, paper) == [CLEAN, INKED, MORE_INK]
         assert pdf_of(conn, test_db, paper)[0].read_bytes() == MORE_INK
         assert _annotated(conn, paper) == [2, 3]
+
+
+def test_a_copy_back_to_an_earlier_annotated_state_is_the_next_version(
+    device, test_db, paper
+) -> None:
+    """R-2.3 (#491 review round 1): bytes equal to an earlier annotated version, not the
+    current one, are a newer annotated state, so they become the current PDF."""
+    _plug_in(device, test_db, 1)
+    _draw(device, INKED)
+    _plug_in(device, test_db, 2)
+    _draw(device, MORE_INK)
+    _plug_in(device, test_db, 3)
+    _draw(device, INKED)
+    _plug_in(device, test_db, 4)
+    with get_connection(test_db) as conn:
+        assert _versions(conn, paper) == [CLEAN, INKED, MORE_INK, INKED]
+        assert pdf_of(conn, test_db, paper)[0].read_bytes() == INKED
+        assert _annotated(conn, paper) == [2, 3, 4]
