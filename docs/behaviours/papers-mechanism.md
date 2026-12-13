@@ -78,9 +78,9 @@ parked, as is any filter on bad titles.
   ontology's rule that a link joins two items, so it is dropped.
 - The paper's flag, identifiers and year live in its metadata, and its title in its own
   field, versioned by `item_history` as it is. Authors are People in `item_agents`.
-- An arXiv paper's `url` becomes a stub link too, so every paper keeps its links one way:
-  a backfill migration. Open: an arXiv paper's stub would hold the paper's own
-  identifier, and the ontology fills in a stub when that identifier is imported (#476).
+- A paper's own address stays its `url`; only its other links are stubs. The backfill
+  that would have made an arXiv paper's `url` a stub is dropped.
+- No import fills in an external-link stub: a duplicate stays a data input problem (#476).
 
 ## History
 
@@ -137,3 +137,15 @@ Recorded here as the owner makes them, with the owner's words.
 - 7 Dec 2026, in session, on the proposal to keep external links as stubs and to version
   authors and links in history: "that's really clear… we now need to update the ontology
   first." See [External links](#external-links) and [History](#history).
+- 13 Dec 2026, on whether an arXiv sync is an extraction (R-3.6): "First time but not
+  resync." The first import fills a paper's details; a re-sync of a held paper changes
+  none. [On #502](https://github.com/thompsonson/lestash/issues/502#issuecomment-7679637539),
+  which tracks today's code, where every sync rewrites them.
+- 13 Dec 2026, on how LeStash records that the owner typed a detail: "A UI/UX review and
+  design is needed for updating the metadata." Quoted on
+  [#503](https://github.com/thompsonson/lestash/issues/503), raised for it; until then,
+  the model's results that depend on that record are conditional on #503.
+- 13 Dec 2026, on the #476 proposal: "This seems good, let's try this out and see if it
+  works." A paper's own address stays its `url`, the backfill is dropped, only its other
+  links are stubs, and no import fills in an external-link stub.
+  [On #476](https://github.com/thompsonson/lestash/issues/476#issuecomment-7679688860).
