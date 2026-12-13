@@ -7,7 +7,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 jar="$HOME/.cache/tla2tools-936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88.jar"
 m=Papers
-base="MaxClock=3 MaxMarks=2 MaxArxiv=1 LinkIds={1} HistoryAgents=TRUE HistoryLinks=TRUE MarkInOneWrite=TRUE MarkOnce=TRUE ExtractKeepsTyped=TRUE ExtractSinceAsked=FALSE AskReplacesTyped=FALSE SyncKeepsTyped=TRUE CheckInWrite=TRUE StubsStayStubs=TRUE"
+base="MaxClock=3 MaxMarks=2 MaxArxiv=1 MaxCrashes=1 LinkIds={1} HistoryAgents=TRUE HistoryLinks=TRUE MarkInOneWrite=TRUE MarkOnce=TRUE EditWritesChanged=TRUE ExtractKeepsTyped=TRUE ExtractSinceAsked=FALSE AskConfirms=TRUE CheckInWrite=TRUE ResyncKeepsDetails=TRUE DurableRequest=TRUE DoneInSameWrite=TRUE StubsStayStubs=TRUE"
 
 model_sha=$(sha256sum "$here/$m.tla" | cut -c1-12)
 commit=$(git -C "$here" log -1 --format=%h -- "$m.tla" 2>/dev/null)
@@ -40,29 +40,32 @@ run() { # name kind check overrides...
   rm -rf "$w"
 }
 
-STRICT="INVARIANT MarkLosesNothing HistoryKept ExtractWhenAsked NoQuietReplace TypedNeverExtracted FillsWhatItFound OneSource
-PROPERTY HistoryNeverShrinks Versioned ExtractionsFinish"
-LENIENT="INVARIANT MarkLosesNothing HistoryKept ExtractWhenAsked NoQuietReplace FillsWhatItFound OneSource
-PROPERTY HistoryNeverShrinks Versioned ExtractionsFinish"
+ALL="INVARIANT MarkLosesNothing StaysPaper HistoryKept ExtractWhenAsked AtMostOnce ResyncChangesNothing NoQuietReplace FillsWhatItFound OneSource
+PROPERTY HistoryNeverShrinks Versioned ExtractionsRun"
 
 if [[ $# -gt 0 ]]; then run "$@"; exit; fi
-run designed                     ALL       "$STRICT"
-run history-without-authors      INVARIANT HistoryKept         HistoryAgents=FALSE
-run history-without-links        INVARIANT HistoryKept         HistoryLinks=FALSE
-run mark-writes-back-metadata    INVARIANT MarkLosesNothing    MarkInOneWrite=FALSE
-run mark-again-extracts-again    INVARIANT ExtractWhenAsked    MarkOnce=FALSE
-run extraction-overwrites-typed  INVARIANT NoQuietReplace      ExtractKeepsTyped=FALSE
-run extraction-since-asked       INVARIANT NoQuietReplace      ExtractKeepsTyped=FALSE ExtractSinceAsked=TRUE
-run sync-overwrites-typed        INVARIANT NoQuietReplace      SyncKeepsTyped=FALSE
-run check-on-what-was-read       INVARIANT NoQuietReplace      CheckInWrite=FALSE
-run import-fills-a-stub          INVARIANT OneSource           StubsStayStubs=FALSE
-run ask-replaces-typed           ALL       "$LENIENT"          AskReplacesTyped=TRUE
-run ask-replaces-typed-strict    INVARIANT TypedNeverExtracted AskReplacesTyped=TRUE
+run designed                     ALL       "$ALL"
+run history-without-authors      INVARIANT HistoryKept          HistoryAgents=FALSE
+run history-without-links        INVARIANT HistoryKept          HistoryLinks=FALSE
+run mark-writes-back-metadata    INVARIANT MarkLosesNothing     MarkInOneWrite=FALSE
+run mark-again-extracts-again    INVARIANT ExtractWhenAsked     MarkOnce=FALSE
+run stale-edit-form              INVARIANT StaysPaper           EditWritesChanged=FALSE
+run extraction-overwrites-typed  INVARIANT NoQuietReplace       ExtractKeepsTyped=FALSE
+run extraction-since-asked       INVARIANT NoQuietReplace       ExtractKeepsTyped=FALSE ExtractSinceAsked=TRUE
+run ask-without-confirming       INVARIANT NoQuietReplace       AskConfirms=FALSE
+run check-on-what-was-read       INVARIANT NoQuietReplace       CheckInWrite=FALSE
+run resync-writes-details        INVARIANT ResyncChangesNothing ResyncKeepsDetails=FALSE
+run resync-overwrites-typed      INVARIANT NoQuietReplace       ResyncKeepsDetails=FALSE
+run request-in-memory            PROPERTY  ExtractionsRun       DurableRequest=FALSE
+run done-in-a-later-step         INVARIANT AtMostOnce           DoneInSameWrite=FALSE
+run import-fills-a-stub          INVARIANT OneSource            StubsStayStubs=FALSE
 run reach-extract-across-edit    INVARIANT NeverExtractAcrossEdit
-run reach-sync-across-edit       INVARIANT NeverSyncAcrossEdit
 run reach-typed-before-mark      INVARIANT NeverTypedBeforeMark
 run reach-two-extractions        INVARIANT NeverTwoExtractions
 run reach-found-nothing          INVARIANT NeverFoundNothing
 run reach-authors-in-history     INVARIANT NeverAuthorsInHistory
 run reach-links-in-history       INVARIANT NeverLinksInHistory
-run reach-sync-changes-details   INVARIANT NeverSyncChangesDetails
+run reach-confirmed-replace      INVARIANT NeverConfirmedReplace
+run reach-run-after-crash        INVARIANT NeverRunAfterCrash
+run reach-sync-across-edit       INVARIANT NeverSyncAcrossEdit
+
