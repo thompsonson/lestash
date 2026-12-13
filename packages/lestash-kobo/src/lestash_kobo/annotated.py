@@ -6,7 +6,11 @@ time it was first seen. For a book that is a copy of a paper (``alternate_of``):
 
 - Each state, oldest first, becomes the paper's current PDF; the one before stays as an
   earlier version, back to the clean original (R-2.1, R-2.3).
-- A state with the same bytes as the paper's current PDF adds no version (R-2.4).
+- A state adds no version and no activity when its bytes are the ones LeStash copied
+  (the copy record's SHA-256), or the paper's current PDF (R-2.4). A copy whose bytes
+  are still the copied ones was never drawn on, so it has no annotated state. So a
+  second, clean copy of a paper never replaces the annotated PDF (#491).
+- Any other state is the next version, even when its bytes match an earlier one (R-2.3).
 - Each new version records an ``annotated`` activity on the paper, naming the version
   (R-2.6).
 - Single marks are not read out of the PDF: LeStash keeps no item per mark (R-2.8).
@@ -74,14 +78,15 @@ def _when(value: object) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-def _copies(conn: sqlite3.Connection) -> list[tuple[int, int, datetime | None]]:
-    """(book, paper, since) for each Kobo book linked as a copy of an item that isn't a
+def _copies(conn: sqlite3.Connection) -> list[tuple[int, int, datetime | None, str | None]]:
+    """(book, paper, since, copied) for each Kobo book linked as a copy of an item that isn't a
     book. A book linked to two items goes to the one whose copy LeStash made at its path
     and hasn't seen leave, the newest such copy first; else the lowest id. ``since`` is
-    when that copy was made: states seen before it belong to an earlier file there."""
+    when that copy was made: states seen before it belong to an earlier file there.
+    ``copied`` is the SHA-256 of the bytes LeStash copied there, from the copy record."""
     rows = conn.execute(
         """
-        SELECT l.from_id, l.to_id, c.copied_at FROM item_links l
+        SELECT l.from_id, l.to_id, c.copied_at, c.sha256 FROM item_links l
         JOIN items b ON b.id = l.from_id AND b.source_type = ?
           AND b.source_id NOT LIKE 'bookmark:%'
         JOIN items p ON p.id = l.to_id AND p.source_type != ?
@@ -93,10 +98,10 @@ def _copies(conn: sqlite3.Connection) -> list[tuple[int, int, datetime | None]]:
         """,
         (SOURCE_TYPE, SOURCE_TYPE),
     ).fetchall()
-    chosen: dict[int, tuple[int, datetime | None]] = {}
-    for book, paper, copied_at in rows:
-        chosen.setdefault(book, (paper, _when(copied_at) if copied_at else None))
-    return [(book, paper, since) for book, (paper, since) in sorted(chosen.items())]
+    chosen: dict[int, tuple[int, datetime | None, str | None]] = {}
+    for book, paper, copied_at, copied in rows:
+        chosen.setdefault(book, (paper, _when(copied_at) if copied_at else None, copied))
+    return [(book, *rest) for book, rest in sorted(chosen.items())]
 
 
 def _states(conn: sqlite3.Connection, book_id: int) -> list[_State]:
@@ -156,7 +161,7 @@ def _make_version(
 def apply_annotated_states(conn: sqlite3.Connection, config: Config) -> AnnotatedResult:
     """Apply every annotated state not read yet to its paper. Commits after each state."""
     result = AnnotatedResult()
-    for book_id, paper, since in _copies(conn):
+    for book_id, paper, since, copied in _copies(conn):
         last = _read_up_to(conn, book_id)
         for state in _states(conn, book_id):
             if last is not None and state.seen <= last:
@@ -172,7 +177,8 @@ def apply_annotated_states(conn: sqlite3.Connection, config: Config) -> Annotate
             try:
                 current = pdf_of(conn, config, paper)
                 version = None
-                if current is None or current[1] != state.sha256:
+                # The copied bytes, never drawn on, or no change: no version (R-2.4)
+                if state.sha256 != copied and (current is None or current[1] != state.sha256):
                     version = _make_version(conn, config, paper, state, path.read_bytes())
                     record_activities(
                         conn,

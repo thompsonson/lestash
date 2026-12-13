@@ -67,8 +67,22 @@ left. The bullets below are how it worked before #473, which caused the 6 Decemb
 **As built in #473:** `kobo annotated` (`annotated.py`) replaces `notes.py`. Each
 annotated state seen after the copy was made becomes the paper's next PDF version, with
 an `annotated` activity on the paper; no state, no change, no version. No mark becomes
-an item (R-2.8). The bullets below are how it worked before #473; the existing mark items
-are still to be removed.
+an item (R-2.8).
+
+**As built in #491:**
+
+- A state adds no version and no activity when its bytes equal the copy record's
+  SHA-256 (the bytes LeStash copied to that path), or the paper's current PDF. It is
+  still recorded as read.
+- The glossary defines an annotated state as a copy's bytes "after the owner drew on
+  it"; a copy still holding the copied bytes was never drawn on. R-2.4: "A plug-in
+  where a copy's bytes did not change adds no version."
+- So a second, clean copy of a paper never replaces the annotated PDF.
+- Any other state is the next version, even when its bytes match an earlier version
+  (R-2.3: the newest is the current PDF).
+
+**Before #473:** the bullets below are how it worked; the existing mark items are still
+to be removed.
 
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).
@@ -96,6 +110,9 @@ again, whatever was drawn on it. A copy you removed goes back only when you requ
 - A collection lists only books LeStash has linked to its papers (`kobo_books`).
 - The write uses the newest snapshot's database, and refuses when that database looks
   stale: the Kobo holds files it doesn't list.
+- A book changed after the database's newest reading time counts as stale only when it
+  also changed after the database file did (#492). The Kobo sets the reading time when a
+  book is opened, so a long pen session ends after it.
 - The Kobo imports a new file only on eject, so a book copied at step 6 has no entry in
   its database until then.
 
