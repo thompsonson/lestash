@@ -344,8 +344,9 @@ def _books_of(conn, paper: int) -> int:
 
 
 def test_a_second_clean_copy_adds_no_version(device, test_db, paper) -> None:
-    """R-2.1, R-2.3, R-2.4 (#491): a state with bytes the paper already has, here its
-    clean original, adds no version and no activity. The annotated PDF stays current."""
+    """R-2.1, R-2.3, R-2.4 (#491): a second copy's state with the bytes LeStash copied to
+    it, by its copy record, was never drawn on. It adds no version and no activity, and
+    the annotated PDF stays current."""
     _plug_in(device, test_db, 1)
     _draw(device, INKED)
     _plug_in(device, test_db, 2)  # version 2, annotated
