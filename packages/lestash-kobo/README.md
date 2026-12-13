@@ -63,7 +63,6 @@ You manage collections in LeStash; the Kobo shows the ones you switch on.
   - To keep the Kobo connected, create `kobo-no-eject` in LeStash's config folder (`~/.config/lestash`).
 - To pause collection writes, create `kobo-writes-paused` in the same folder; snapshots and imports still run.
 
-
 ```bash
 lestash kobo snapshot                                 # copy the mounted Kobo
 lestash kobo snapshot --from DIR --taken-at ISO       # a saved copy, dated

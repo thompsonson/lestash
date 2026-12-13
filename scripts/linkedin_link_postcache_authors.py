@@ -108,8 +108,10 @@ def main() -> int:
 
             if new_name != author_name or new_urn is not None:
                 updates.append((new_name, new_urn, post_urn))
-                print(f"  {reason:24s}  {author_name!r:38s} → {new_name!r}"
-                      + (f"  [{new_urn}]" if new_urn else ""))
+                print(
+                    f"  {reason:24s}  {author_name!r:38s} → {new_name!r}"
+                    + (f"  [{new_urn}]" if new_urn else "")
+                )
 
         print()
         print(f"# rows considered            : {len(rows)}")
@@ -125,7 +127,8 @@ def main() -> int:
         with conn:
             for new_name, new_urn, post_urn in updates:
                 conn.execute(
-                    "UPDATE post_cache SET author_name = ?, author_urn = COALESCE(?, author_urn) WHERE urn = ?",
+                    "UPDATE post_cache SET author_name = ?, "
+                    "author_urn = COALESCE(?, author_urn) WHERE urn = ?",
                     (new_name, new_urn, post_urn),
                 )
         print(f"\n# applied {len(updates)} UPDATE(s).")

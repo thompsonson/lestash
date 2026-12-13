@@ -1,6 +1,6 @@
 # Vector Search Design
 
-*Designed 2026-03-30 — Implemented 2026-03-30*
+Designed 2026-03-30 — Implemented 2026-03-30
 
 ## Overview
 
@@ -26,6 +26,7 @@ CREATE VIRTUAL TABLE vec_items USING vec0(
 ```
 
 Why a virtual table and not a BLOB column on `items`:
+
 - sqlite-vec provides built-in KNN distance functions (`vec_distance_L2`, `vec_distance_cosine`)
 - The virtual table is optimized for vector similarity queries
 - Doesn't bloat the main items table (which is heavily queried)
@@ -38,6 +39,7 @@ The `item_id` maps 1:1 to `items.id`. Not every item needs an embedding.
 **Problem**: content ranges from 10 chars to 80K chars. Embedding models have token limits (~512 tokens ≈ ~2000 chars for most models).
 
 **Strategy**: embed a **summary string** per item:
+
 ```
 {title} {preview or first 500 chars of content}
 ```
@@ -45,6 +47,7 @@ The `item_id` maps 1:1 to `items.id`. Not every item needs an embedding.
 This keeps input under token limits and focuses on the semantic essence. For parent items (conversations, notebooks), the title + summary is more meaningful than the full content.
 
 **Which items to embed**:
+
 - **Parents only** (2,597 items) — covers all conversations, notebooks, posts
 - **Skip children** — individual messages/notes are searchable via FTS5 and findable via parent_id
 - This makes backfill fast: ~2,600 embeddings, not 20K
@@ -63,6 +66,7 @@ This keeps input under token limits and focuses on the semantic essence. For par
 ## Embedding Model
 
 **`all-MiniLM-L6-v2`** from sentence-transformers:
+
 - 384 dimensions
 - ~80 MB model download
 - Fast: ~100 items/sec on CPU
@@ -72,15 +76,19 @@ This keeps input under token limits and focuses on the semantic essence. For par
 ## How Embeddings Are Created
 
 ### On import/insert
+
 After `_insert_items_with_parents()` completes, embed new parent items. The import route has a central `_upsert_item` function — add embedding there.
 
 ### On update
+
 If title or content changes, re-embed. Triggered in the API `create_item`/`update_item` endpoints.
 
 ### Backfill command
+
 `lestash embeddings rebuild` — batch-embed all items missing vectors. Also available as `POST /api/embeddings/rebuild` for the server.
 
 ### Backfill status
+
 `lestash embeddings status` — shows how many items have embeddings vs total.
 
 ## Sync Concerns

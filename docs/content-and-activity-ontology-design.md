@@ -114,7 +114,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 
 ### Crosswalk
 
-**Objects**
+#### Objects
 
 | LeStash term | Published term | Match | Note |
 |---|---|---|---|
@@ -132,7 +132,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | File (by SHA-256) | `schema:MediaObject` | close | |
 | Vector | — | none | an index, not an object |
 
-**Item kinds**
+#### Item kinds
 
 | Kind | Published term | Match | Note |
 |---|---|---|---|
@@ -158,7 +158,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `email` | `schema:Conversation` of `schema:EmailMessage`s | close | a thread; each message in it is a `message` |
 | `transcript` | `schema:DigitalDocument` | broad | schema.org has `transcript` only as a property of media |
 
-**Links between items**
+#### Links between items
 
 | Link kind | Published term | Match | Note |
 |---|---|---|---|
@@ -171,7 +171,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `revision_of` | `prov:wasRevisionOf` | exact | |
 | `related` (vector suggestions, #219) | `dcterms:relation` | close | a suggested likeness, not a stated relation; not `skos:related`, which joins concepts |
 
-**Activity verbs**
+#### Activity verbs
 
 | Verb | Published term | Match | Note |
 |---|---|---|---|
@@ -192,7 +192,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `saved` | ActivityStreams `Add` | close | schema.org has no saving action |
 | `imported` (#403) | ActivityStreams `Add` | broad | items brought in by a manual import |
 
-**People**
+#### People
 
 | LeStash term | Published term | Match |
 |---|---|---|

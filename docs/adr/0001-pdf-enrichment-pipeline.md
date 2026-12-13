@@ -1,6 +1,6 @@
 # ADR 0001: PDF Enrichment Pipeline
 
-*Status: Accepted — 2026-04-26*
+Status: Accepted — 2026-04-26
 
 ## Context
 
@@ -13,6 +13,7 @@ Importing PDFs via Docling loses three classes of content that are present in th
 Docling also injects unicode artifacts (`·` U+00B7, `◦` U+25E6) at list boundaries.
 
 We need a pipeline that:
+
 - recovers all three classes of content,
 - can run over previously-imported items as well as new ones,
 - is safe to re-run after extractor improvements.
@@ -113,17 +114,20 @@ Kept separate from the main enricher because: it requires network + API credenti
 
 ## Consequences
 
-**Positive**
+### Positive
+
 - Hyperlinks, images, and ink annotations all recovered in one pipeline.
 - Re-runnable over historical content with no special-case code.
 - Annotations are first-class searchable items.
 - Extractor improvements automatically reach old items via version bump + `lestash enrich --all`.
 
-**Negative**
+### Negative
+
 - AGPL-3.0 adoption is one-way: hard to switch back.
 - Extractor version bumps will trigger full re-processing on the next `enrich --all` run — by design, but expensive on large libraries.
 - Source PDF retention increases disk usage for direct-upload items (Drive items only store a reference).
 - Heavily-annotated PDFs may produce dozens of child items per parent.
 
-**Neutral**
+### Neutral
+
 - A new `docs/adr/` convention is established. Future load-bearing decisions go here.

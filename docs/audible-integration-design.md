@@ -9,6 +9,7 @@ Add an Audible source plugin to import audiobook bookmarks, notes, and highlight
 There is **no official Audible API**. Access is via the reverse-engineered [`mkb79/audible`](https://github.com/mkb79/Audible) Python library (390+ stars, actively maintained, latest release v0.10.0).
 
 ### Authentication
+
 - Amazon account credentials (email + password) — no OAuth
 - Device registration (virtual device created on first auth)
 - CAPTCHA may be required (library handles via Pillow prompt or custom callback)
@@ -26,6 +27,7 @@ There is **no official Audible API**. Access is via the reverse-engineered [`mkb
 ### Bookmark Data Format
 
 The sidecar endpoint returns JSON with:
+
 - **Clips/bookmarks**: position (milliseconds), chapter info, creation timestamp
 - **Notes**: text content attached to a position, creation timestamp
 - **Last position**: where you stopped listening
@@ -42,6 +44,7 @@ Each **book** becomes a parent item. Each **bookmark/note** becomes a child item
 ### ItemCreate Fields
 
 **Book (parent):**
+
 ```python
 ItemCreate(
     source_type="audible",
@@ -55,6 +58,7 @@ ItemCreate(
 ```
 
 **Bookmark/Note (child):**
+
 ```python
 ItemCreate(
     source_type="audible",
@@ -128,6 +132,7 @@ The `audible` library handles device registration and token storage. Credentials
 ## Sync Behaviour
 
 `sync()` flow:
+
 1. Load stored auth from `~/.config/lestash/audible_auth.json`
 2. Fetch library (`GET /1.0/library`)
 3. For each book: fetch sidecar bookmarks/notes
