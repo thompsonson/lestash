@@ -1,6 +1,6 @@
 # Research: Posting to LinkedIn via API
 
-*Researched 2026-04-01*
+Researched 2026-04-01
 
 ## Context
 
@@ -22,7 +22,7 @@ The **Posts API** (under Community Management API) is LinkedIn's current recomme
 - **Endpoint**: `POST https://api.linkedin.com/rest/posts`
 - **Scope**: `w_member_social` (write member social content)
 - **Product**: "Share on LinkedIn" — **self-service** on the LinkedIn Developer Portal (no manual review needed)
-- **Docs**: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
+- **Docs**: <https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api>
 
 You can add "Share on LinkedIn" to your **existing** LinkedIn developer app and request both DMA + write scopes in a single OAuth flow.
 
@@ -95,6 +95,7 @@ POST /rest/images?action=initializeUpload
 ```
 
 **Response:**
+
 ```json
 {
   "value": {
@@ -243,6 +244,7 @@ The web UI and Tauri app would call this endpoint. For image uploads from the br
 ### Web UI / Tauri App
 
 A compose dialog accessible from the UI:
+
 - Text area for post content (with char counter, max 3,000)
 - Optional image attachment (file picker)
 - Optional link share (URL input with title/description fields)
@@ -253,7 +255,7 @@ A compose dialog accessible from the UI:
 
 ## Setup Steps
 
-1. Go to https://www.linkedin.com/developers/ → your existing app
+1. Go to <https://www.linkedin.com/developers/> → your existing app
 2. Under **Products**, request **"Share on LinkedIn"** (self-service approval)
 3. Re-authenticate: `lestash linkedin auth` (will request the new `w_member_social` scope)
 4. Verify: the new token includes write permissions

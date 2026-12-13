@@ -106,6 +106,7 @@ Edit `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` directly. Inte
 ### Upgrading Tauri
 
 When upgrading the Tauri CLI version:
+
 1. Create a throwaway branch
 2. Run `cd app && npx tauri android init` (requires Android SDK)
 3. Diff the regenerated `gen/android/` against the committed version

@@ -115,6 +115,7 @@ Run on a copy of the database in a test environment, on a frozen test set, repor
 10. **E9, images:** a CLIP model, English and multilingual, against OCR-and-caption text in the text index, on about 30 image queries.
 
 **How to decide:**
+
 - Use paired comparisons per kind of item, not the overall average.
 - Pick the smallest model within noise of the best, because re-embedding and search time recur.
 

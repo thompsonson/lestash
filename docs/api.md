@@ -6,6 +6,7 @@ Interactive docs: `/api/docs` (Swagger UI)
 ## Authentication
 
 No API key required. Access is controlled via network (Tailscale) and CORS:
+
 - Tailscale domains (`*.ts.net`)
 - Tauri app origins
 - Chrome extension origins (`chrome-extension://`)
@@ -740,11 +741,13 @@ Delete a media attachment. (status 204)
 Upload audio, transcribe via Whisper, save as voice note item.
 
 **Form fields:**
+
 - `file` — audio file (.aac, .m4a, .mp3, .wav, .ogg, .flac, .webm; max 50MB)
 - `model` — Whisper model (default: `base.en`)
 - `title` — optional title override
 
 **Response:**
+
 ```json
 {
   "text": "transcribed text",
@@ -782,6 +785,7 @@ Upload raw audio to cache (no transcription). Max 50MB.
 Import from an uploaded file (multipart/form-data, max 50MB; a ZIP up to 512 MB).
 
 **Supported formats:**
+
 - `.json` — JSON array of items
 - `.zip` — auto-detects: Google Keep Takeout, Gemini Takeout, NotebookLM, Mistral Le Chat, generic JSON
 - `.html` — one saved web page; a page that gives no date is dated when saved. A page held already is refreshed from the upload; it and its turns, if held, are not counted in `items_added`.
@@ -790,6 +794,7 @@ Import from an uploaded file (multipart/form-data, max 50MB; a ZIP up to 512 MB)
 - `.txt`, `.md` — one `file` item holding the text (kind "document"). Keyed by its bytes like a PDF: a file already held is not added again.
 
 **Optional form fields:**
+
 - `parent_id` — put a single `.html`, `.pdf`, `.txt` or `.md` under that item (+ Add → File). A new item goes under it; one already held is not moved. 404 if the item doesn't exist; 400 for a `.zip` or `.json`.
 - `page_type`, `source_url`, `notes` — for `.html` pages.
 
@@ -798,6 +803,7 @@ A `.zip` or `.json` export that is a manual import (a Takeout, a Mistral export)
 A single page or file is recorded as `saved` now, also when held already (#357).
 
 **Response:**
+
 ```json
 {
   "status": "completed",
@@ -938,6 +944,7 @@ OAuth callback endpoint.
 Create a text/article post.
 
 **Request:**
+
 ```json
 {
   "text": "Post content (max 3000 chars)",

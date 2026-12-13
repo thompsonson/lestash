@@ -52,6 +52,7 @@ Before using this plugin, you need to set up OAuth credentials in Google Cloud C
 5. Click **Create**
 6. Click **Download JSON**
 7. Save the file as:
+
    ```
    ~/.config/lestash/youtube_client_secrets.json
    ```
@@ -147,7 +148,7 @@ For each subscription:
 
 YouTube has deprecated direct API access to watch history for privacy reasons. When you run `lestash youtube sync`, watch history may return empty results.
 
-**Alternative: Google Takeout**
+### Alternative: Google Takeout
 
 1. Go to [takeout.google.com](https://takeout.google.com)
 2. Click **Deselect all**
@@ -192,6 +193,7 @@ A typical sync of 100 liked videos uses approximately 2-3 quota units.
 ### "OAuth client secrets not found"
 
 Ensure you've downloaded the credentials JSON and saved it to:
+
 ```
 ~/.config/lestash/youtube_client_secrets.json
 ```
@@ -203,6 +205,7 @@ This is expected behavior. YouTube restricts API access to watch history. Use Go
 ### "Access blocked: This app's request is invalid"
 
 Your OAuth consent screen may not be properly configured. Ensure:
+
 1. The YouTube Data API v3 is enabled
 2. The `youtube.readonly` scope is added
 3. Your email is added as a test user (if app is in testing mode)
