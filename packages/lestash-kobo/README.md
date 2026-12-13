@@ -48,7 +48,7 @@ You manage collections in LeStash; the Kobo shows the ones you switch on.
 - At each plug-in, after the snapshot, the unit runs `lestash kobo write-collections --mount`.
   - It plans the write on a copy of the snapshot's database, and leaves the Kobo alone when nothing changes.
   - It mounts `/media/kobo-rw`, checks the Kobo's database is the snapshot's copy, writes, runs `integrity_check`, and unmounts.
-  - It refuses to write when the database looks unsaved: a book file it doesn't list, or a PDF changed after its newest reading time and after the last eject.
+  - It refuses to write when the database looks unsaved: a book file it doesn't list, or a PDF changed after its newest reading time, after the database file was last saved, and after the last eject (#492).
   - If the check fails, it puts the snapshot's copy back.
   - It refuses to write when the snapshot's database fails `integrity_check`, and shows the damage as the collection's error (#339).
   - Each write is logged as `kobo-collections` in Settings → Sources.

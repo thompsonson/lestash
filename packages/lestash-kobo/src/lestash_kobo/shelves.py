@@ -11,8 +11,9 @@ puts the snapshot's copy back if that fails.
 
 It also refuses to write when the snapshot's database looks stale (``stale``): the
 Kobo holds book files its database doesn't list, or changed a book after the newest
-reading time the database records. Then the Kobo hasn't saved its own view to the
-file, and a write to the file could be lost or clash with it.
+reading time the database records and after the database file was saved. Then the
+Kobo hasn't saved its own view to the file, and a write to the file could be lost or
+clash with it.
 """
 
 from __future__ import annotations
@@ -265,6 +266,9 @@ def stale(store: KoboStore, snapshot: Snapshot, conn: sqlite3.Connection) -> lis
     - A book the Kobo changed (pen notes are saved into the PDF) after the newest
       reading or highlight time in the database: the Kobo hasn't saved that session.
       A change before the last eject doesn't count: the eject made the Kobo save.
+      Nor does a change before the database file's own change time (#492): the Kobo
+      sets a book's reading time when it is opened, not while it is drawn on, so a
+      long pen session ends after it. Both times are file times from the Kobo's disk.
 
     Files in hidden folders, which the Kobo doesn't import, are left out.
     """
@@ -279,6 +283,8 @@ def stale(store: KoboStore, snapshot: Snapshot, conn: sqlite3.Connection) -> lis
     ]
     newest = max((t for t in times if t), default=None)
     ejected = last_eject(store)
+    db = snapshot.files.get(DB_PATH)
+    saved = _when(db.mtime) if db else None
     books = {rel: entry for rel, entry in snapshot.files.items() if _book(rel)}
     first: dict[str, str] = {}  # the book's contents when first seen
     # Since when the book has been there with these contents, without a gap: a book
@@ -309,6 +315,7 @@ def stale(store: KoboStore, snapshot: Snapshot, conn: sqlite3.Connection) -> lis
             and changed is not None
             and (newest is None or changed > newest + SLACK)
             and (ejected is None or changed > ejected)
+            and (saved is None or changed > saved)
         ):
             reasons.append(
                 f"{rel} changed on the Kobo at {entry.mtime[:19]}Z, after the database's "

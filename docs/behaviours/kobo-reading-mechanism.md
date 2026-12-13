@@ -70,6 +70,14 @@ an `annotated` activity on the paper; no state, no change, no version. No mark b
 an item (R-2.8). The bullets below are how it worked before #473; the existing mark items
 are still to be removed.
 
+**As built in #491:**
+
+- A state whose bytes the paper already has adds no version and no activity. "Already
+  has" means its current PDF or any earlier version (`source_pdf` or
+  `source_pdf_version`), by SHA-256. The state is still recorded as read.
+- So a second, clean copy of a paper, whose first state is the original bytes, never
+  replaces the annotated PDF. This is how R-2.4 holds when a paper has two copies.
+
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).
 - Notes become children of the **book**. The `annotated` activity names the book's
@@ -96,6 +104,9 @@ again, whatever was drawn on it. A copy you removed goes back only when you requ
 - A collection lists only books LeStash has linked to its papers (`kobo_books`).
 - The write uses the newest snapshot's database, and refuses when that database looks
   stale: the Kobo holds files it doesn't list.
+- A book changed after the database's newest reading time counts as stale only when it
+  also changed after the database file did (#492). The Kobo sets the reading time when a
+  book is opened, so a long pen session ends after it.
 - The Kobo imports a new file only on eject, so a book copied at step 6 has no entry in
   its database until then.
 

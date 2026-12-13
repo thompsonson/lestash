@@ -6,7 +6,9 @@ time it was first seen. For a book that is a copy of a paper (``alternate_of``):
 
 - Each state, oldest first, becomes the paper's current PDF; the one before stays as an
   earlier version, back to the clean original (R-2.1, R-2.3).
-- A state with the same bytes as the paper's current PDF adds no version (R-2.4).
+- A state with bytes the paper already has, as its current PDF or any earlier version,
+  adds no version and no activity (R-2.4). So a second, clean copy of a paper, whose
+  first state is the original bytes, never replaces the annotated PDF (#491).
 - Each new version records an ``annotated`` activity on the paper, naming the version
   (R-2.6).
 - Single marks are not read out of the PDF: LeStash keeps no item per mark (R-2.8).
@@ -27,10 +29,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from lestash.core.activities import record_activities
-from lestash.core.blobs import media_file
+from lestash.core.blobs import media_file, sha_file
 from lestash.core.config import Config
 from lestash.core.database import save_media_file
-from lestash.core.item_places import pdf_of
 from lestash.core.pdf_enrich.persistence import (
     SOURCE_PDF_MEDIA_TYPE,
     SOURCE_PDF_VERSION_MEDIA_TYPE,
@@ -134,6 +135,23 @@ def _record(
     )
 
 
+def _has_bytes(conn: sqlite3.Connection, config: Config, paper: int, sha256: str) -> bool:
+    """Whether the paper already has these bytes, as its current PDF or an earlier
+    version. A row with no SHA-256 recorded is hashed from its file, if it is there."""
+    rows = conn.execute(
+        "SELECT sha256, local_path FROM item_media WHERE item_id = ? AND media_type IN (?, ?)",
+        (paper, SOURCE_PDF_MEDIA_TYPE, SOURCE_PDF_VERSION_MEDIA_TYPE),
+    ).fetchall()
+    if any(sha == sha256 for sha, _ in rows):
+        return True
+    for sha, local_path in rows:
+        if sha is None:
+            path = media_file({"sha256": None, "local_path": local_path}, config)
+            if path is not None and sha_file(path) == sha256:
+                return True
+    return False
+
+
 def _version_count(conn: sqlite3.Connection, paper: int) -> int:
     """The paper's PDF versions, the current one included."""
     (count,) = conn.execute(
@@ -170,9 +188,8 @@ def apply_annotated_states(conn: sqlite3.Connection, config: Config) -> Annotate
                 )
                 break  # later states wait, so they never come first
             try:
-                current = pdf_of(conn, config, paper)
                 version = None
-                if current is None or current[1] != state.sha256:
+                if not _has_bytes(conn, config, paper, state.sha256):
                     version = _make_version(conn, config, paper, state, path.read_bytes())
                     record_activities(
                         conn,

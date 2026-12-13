@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from lestash.core.collections import KOBO, add_item, kobo_books, set_shown
 from lestash.core.database import get_connection
-from lestash.core.item_places import item_place, pdf_of, set_wanted
+from lestash.core.item_places import item_place, pdf_of, record_copy, set_wanted
 from lestash.core.pdfs import add_pdf
 from lestash.core.sync import SyncStore
 from lestash_kobo import KoboSource
@@ -319,3 +319,58 @@ def test_a_path_used_again_after_a_clean_copy_links_only_the_new_copy(
         }
         assert linked == {second.item_id}
         assert not item_place(conn, paper).on
+
+
+SECOND = "LeStash/Sagas (10b1467d).pdf"
+
+
+def _second_clean_copy(device: Path, test_db, paper: int, minute: int) -> None:
+    """The 8 Dec 2026 case (#491): code from before #473 copies the paper again, clean,
+    beside the annotated copy. Its copy record names the second file."""
+    (device / SECOND).write_bytes(CLEAN)
+    when = (_at(minute) + timedelta(seconds=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with get_connection(test_db) as conn:
+        record_copy(conn, paper, KOBO, SECOND, hashlib.sha256(CLEAN).hexdigest(), when)
+        conn.commit()
+
+
+def _books_of(conn, paper: int) -> int:
+    (n,) = conn.execute(
+        "SELECT COUNT(*) FROM item_links WHERE to_id = ? AND kind = 'alternate_of'"
+        " AND status = 'confirmed'",
+        (paper,),
+    ).fetchone()
+    return n
+
+
+def test_a_second_clean_copy_adds_no_version(device, test_db, paper) -> None:
+    """R-2.1, R-2.3, R-2.4 (#491): a state with bytes the paper already has, here its
+    clean original, adds no version and no activity. The annotated PDF stays current."""
+    _plug_in(device, test_db, 1)
+    _draw(device, INKED)
+    _plug_in(device, test_db, 2)  # version 2, annotated
+    _second_clean_copy(device, test_db, paper, 2)
+    _plug_in(device, test_db, 3)  # the second copy is seen, clean
+    _plug_in(device, test_db, 4)
+    with get_connection(test_db) as conn:
+        assert _books_of(conn, paper) == 2
+        assert _versions(conn, paper) == [CLEAN, INKED]
+        assert pdf_of(conn, test_db, paper)[0].read_bytes() == INKED
+        assert _annotated(conn, paper) == [2]
+        again = apply_annotated_states(conn, test_db)
+    assert again.states == 0 and again.versions == 0
+
+
+def test_pen_notes_on_the_second_copy_are_the_next_version(device, test_db, paper) -> None:
+    """R-2.3 (#491): the second copy, drawn on later, gives the paper its next version."""
+    _plug_in(device, test_db, 1)
+    _draw(device, INKED)
+    _plug_in(device, test_db, 2)
+    _second_clean_copy(device, test_db, paper, 2)
+    _plug_in(device, test_db, 3)
+    (device / SECOND).write_bytes(MORE_INK)
+    _plug_in(device, test_db, 4)
+    with get_connection(test_db) as conn:
+        assert _versions(conn, paper) == [CLEAN, INKED, MORE_INK]
+        assert pdf_of(conn, test_db, paper)[0].read_bytes() == MORE_INK
+        assert _annotated(conn, paper) == [2, 3]

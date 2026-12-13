@@ -340,10 +340,17 @@ def _change_judge(device: Path, when: datetime) -> None:
     os.utime(pdf, (when.timestamp(), when.timestamp()))
 
 
+def _save_db(device: Path, when: datetime) -> None:
+    """Set the Kobo database file's change time, as the Kobo's last save of it."""
+    os.utime(device / DB, (when.timestamp(), when.timestamp()))
+
+
 def test_a_book_changed_after_the_last_reading_stops_the_write(device, kobo, test_db) -> None:
+    """#336: the database file was last saved before the change, so it lacks that session."""
     store, cid = kobo
     _show(test_db, cid)
     _change_judge(device, _at(20))  # the newest reading time is in 2025
+    _save_db(device, _at(10))
     store.take(device, _at(30))
     before = _sha(device / DB)
     result = _write(device)
@@ -359,6 +366,20 @@ def test_a_book_changed_while_it_was_read_is_written(device, kobo, test_db) -> N
     _show(test_db, cid)
     # Saved a minute before the newest reading time (2025-09-30T08:48:03Z)
     _change_judge(device, datetime(2025, 9, 30, 8, 47, tzinfo=UTC))
+    store.take(device, _at(30))
+    result = _write(device)
+    assert result.exit_code == 0, result.output
+    assert "0 Intro" in _shelves(device)["shelves"]
+
+
+def test_a_long_pen_session_saved_in_the_database_is_written(device, kobo, test_db) -> None:
+    """#492: the Kobo sets a book's reading time when it is opened, not while it is drawn
+    on. A pen session ending long after the reading time, with the database file saved
+    after it, is not an unsaved database."""
+    store, cid = kobo
+    _show(test_db, cid)
+    _change_judge(device, _at(20))  # the newest reading time is in 2025
+    _save_db(device, _at(25))
     store.take(device, _at(30))
     result = _write(device)
     assert result.exit_code == 0, result.output
