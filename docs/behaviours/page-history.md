@@ -20,7 +20,7 @@ owner was, not the named part again.
 
 Found in review rounds 5 to 8 of #422. Tracked in #423. Three fixes tried in those rounds
 each raised new problems, so this goes through behaviours and a model first. The model
-was asked for in thompsonson/atomicguard#666 on 27 Nov 2026.
+goes in `docs/models/page-history/`; it replaces the request in thompsonson/atomicguard#666.
 
 ## Terms
 

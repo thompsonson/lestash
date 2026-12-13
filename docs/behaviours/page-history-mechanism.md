@@ -233,8 +233,8 @@ left as `'auto'`.
 
 ## Model
 
-- The model is asked for in thompsonson/atomicguard#666 (27 Nov 2026).
-- Since 7 Dec 2026, models live in this repository, in `docs/models/<capability>/`; see the
-  [README](README.md#how-a-change-goes). Which applies to this one is Open.
+- The model lives in this repository, in `docs/models/page-history/`, as the
+  [README](README.md#how-a-change-goes) says since 7 Dec 2026 (the owner: "the model can and
+  should go in the stash"). It replaces the request in thompsonson/atomicguard#666 of 27 Nov 2026.
 - The model checks B-1 to B-4 for the chosen alternative, with the events above in any
   order.
