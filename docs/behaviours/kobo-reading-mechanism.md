@@ -67,8 +67,7 @@ left. The bullets below are how it worked before #473, which caused the 6 Decemb
 **As built in #473:** `kobo annotated` (`annotated.py`) replaces `notes.py`. Each
 annotated state seen after the copy was made becomes the paper's next PDF version, with
 an `annotated` activity on the paper; no state, no change, no version. No mark becomes
-an item (R-2.8). The bullets below are how it worked before #473; the existing mark items
-are still to be removed.
+an item (R-2.8).
 
 **As built in #491:**
 
@@ -81,6 +80,9 @@ are still to be removed.
 - So a second, clean copy of a paper never replaces the annotated PDF.
 - Any other state is the next version, even when its bytes match an earlier version
   (R-2.3: the newest is the current PDF).
+
+**Before #473:** the bullets below are how it worked; the existing mark items are still
+to be removed.
 
 - Each snapshot where a book's bytes changed is a new annotated state, kept as a version of
   the book's PDF (`notes.py`).
