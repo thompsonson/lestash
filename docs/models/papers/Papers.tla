@@ -21,7 +21,7 @@
    Switches name the design choices; TRUE is the proposed design. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS MaxClock,          \* owner edits, link changes and asks in one run
+CONSTANTS MaxClock,          \* owner edits, link changes, asks and enricher writes in one run
           MaxMarks,          \* times the owner may press "Mark as a paper"
           MaxArxiv,          \* new versions arXiv may publish
           MaxCrashes,        \* crashes in one run
@@ -38,16 +38,23 @@ CONSTANTS MaxClock,          \* owner edits, link changes and asks in one run
           ResyncKeepsDetails,\* a sync of a held paper writes no details (else today's upsert, #502)
           DurableRequest,    \* an extraction request is stored in the mark's or ask's write, and survives a crash
           DoneInSameWrite,   \* an extraction's write also marks its request done (else a later step does)
-          StubsStayStubs     \* no import fills in a paper's external link stub (#476)
+          StubsStayStubs,    \* no import fills in a paper's external link stub (#476)
+          EnrichOwnKeys      \* the PDF enricher writes only its own keys, inside one write (as built)
 
-Fields == {"title", "meta", "authors", "links"}
+\* "record" is not a detail: it is the PDF enricher's own metadata keys. It sits in the
+\* same metadata as "meta", so a write of the whole metadata carries both.
+Fields == {"title", "meta", "record", "authors", "links"}
+Metadata == {"meta", "record"}
+Details == Fields \ {"record"}     \* what the owner edits
 Extracted == {"title", "authors"}  \* the PDF's document details: title and author
-Form == {"title", "meta"}          \* what the edit form reads and saves
+Form == {"title", "meta", "record"} \* what the edit form reads and saves: the row and its metadata
 Who == {"none", "import", "extract", "owner"}
 V(w, n) == [by |-> w, n |-> n]
-Ext == V("extract", 0)             \* what the PDF's details say; the PDF never changes them
-NoSnap == V("unread", 0)           \* a two-step mark has read nothing yet
+\* What the PDF's document details say. One value: every PDF version of a paper is taken
+\* to carry the same document details as its clean original (see the README).
+Ext == V("extract", 0)
 NoVals == [f \in Fields |-> V("none", 0)]
+NoSnap == [read |-> FALSE, snap |-> NoVals]   \* a two-step mark or enricher has read nothing yet
 NoSync == [ver |-> 0, snap |-> NoVals, on |-> FALSE]
 NoForm == [snap |-> NoVals, paper |-> FALSE, open |-> FALSE]
 
@@ -59,7 +66,8 @@ VARIABLES
   filled,   \* stubs an import filled in: now held items with a source of their own
   hist,     \* <<field, value>> pairs saved in item_history
   shown,    \* ghost: every <<field, value>> that was ever current
-  clock,    \* ghost time: owner edits and asks, so "asked after typed" can be told
+  clock,    \* ghost time: owner edits, link changes, asks and enricher writes,
+            \* so "asked after typed" can be told
   jobs,     \* extraction requests not done
   runs,     \* ghost: extraction requests made
   written,  \* ghost: request ids whose extraction wrote
@@ -67,7 +75,7 @@ VARIABLES
   became,   \* ghost: times the item became a paper by a mark
   asks,     \* ghost: re-extractions the owner asked for
   marks,    \* presses of "Mark as a paper"
-  markSnap, \* the meta a two-step mark read, or NoSnap
+  markSnap, \* what a two-step mark read, or NoSnap
   form,     \* the owner's open edit form, when it reads before it saves
   axv,      \* arXiv's current version of the paper
   sync,     \* the arXiv sync in progress
@@ -76,11 +84,12 @@ VARIABLES
   quiet,    \* ghost: owner-typed values a LeStash write replaced without the owner's confirmed ask
   missed,   \* ghost: fields an extraction found, left with neither its value nor the owner's
   lastMark, \* ghost: a mark step changed a detail
-  lostAt    \* ghost: request ids not yet written when a crash came
+  lostAt,   \* ghost: request ids not yet written when a crash came
+  enr       \* what a two-step enricher read, or NoSnap
 
 vars == <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
           doubled, became, asks, marks, markSnap, form, axv, sync, resynced, crashes,
-          quiet, missed, lastMark, lostAt>>
+          quiet, missed, lastMark, lostAt, enr>>
 
 Values == {V(w, n) : w \in Who, n \in 0..(MaxClock + MaxArxiv)}
 
@@ -107,9 +116,10 @@ Init ==
   /\ became = 0 /\ asks = 0 /\ marks = 0
   /\ markSnap = NoSnap /\ form = NoForm /\ axv = 0 /\ sync = NoSync /\ resynced = FALSE
   /\ crashes = 0 /\ quiet = {} /\ missed = {} /\ lastMark = FALSE /\ lostAt = {}
+  /\ enr = NoSnap
 
 \* ---- Writing details: every write goes through WriteDetails ----
-Saved(f) == f \in {"title", "meta"} \/ (f = "authors" /\ HistoryAgents) \/ (f = "links" /\ HistoryLinks)
+Saved(f) == f \in {"title"} \cup Metadata \/ (f = "authors" /\ HistoryAgents) \/ (f = "links" /\ HistoryLinks)
 Changed(new) == {f \in Fields : new[f] # val[f]}
 
 \* new: the values after the write. lestash: LeStash wrote it, not the owner.
@@ -135,7 +145,7 @@ EditOpen ==
   /\ form' = [snap |-> val, paper |-> isPaper, open |-> TRUE]
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, markSnap, axv, sync, resynced, crashes, quiet,
-                 missed, lastMark, lostAt>>
+                 missed, lastMark, lostAt, enr>>
 
 Edit(f) ==
   /\ clock < MaxClock /\ Editable(f)
@@ -152,7 +162,7 @@ Edit(f) ==
      /\ isPaper' = IF stale /\ src = "pdf" THEN form.paper ELSE isPaper
   /\ form' = NoForm
   /\ UNCHANGED <<src, stubs, filled, jobs, runs, written, doubled, became, asks, marks,
-                 markSnap, axv, sync, resynced, crashes, missed, lastMark, lostAt>>
+                 markSnap, axv, sync, resynced, crashes, missed, lastMark, lostAt, enr>>
 
 \* Adding a link, with or without its identifier (a DOI) in the same write (R-3.7)
 AddLink(l, withId) ==
@@ -163,7 +173,7 @@ AddLink(l, withId) ==
                               !["meta"] = IF withId THEN V("owner", clock + 1) ELSE @],
                   FALSE, Never)
   /\ UNCHANGED <<src, isPaper, filled, jobs, runs, written, doubled, became, asks, marks,
-                 markSnap, form, axv, sync, resynced, crashes, missed, lastMark, lostAt>>
+                 markSnap, form, axv, sync, resynced, crashes, missed, lastMark, lostAt, enr>>
 
 RemoveLink(l) ==
   /\ clock < MaxClock /\ l \in stubs
@@ -171,14 +181,33 @@ RemoveLink(l) ==
   /\ stubs' = stubs \ {l} /\ filled' = filled \ {l}
   /\ WriteDetails([val EXCEPT !["links"] = V("owner", clock + 1)], FALSE, Never)
   /\ UNCHANGED <<src, isPaper, jobs, runs, written, doubled, became, asks, marks, markSnap,
-                 form, axv, sync, resynced, crashes, missed, lastMark, lostAt>>
+                 form, axv, sync, resynced, crashes, missed, lastMark, lostAt, enr>>
 
-\* Another LeStash writer, such as the PDF enricher's record, changes the metadata of an
-\* item not yet a paper. After a mark, the owner's edits already change it.
+\* ---- The PDF enricher: it runs before and after a mark (re-enrichment, enrich --all,
+\* POST /enrich). As built, _update_parent_item (core/pdf_enrich/persistence.py:604)
+\* reads the metadata inside write_transaction (line 92) and sets only its own keys
+\* (lines 613-616) in that write. ----
 Enrich ==
-  /\ clock < MaxClock /\ ~isPaper
+  /\ EnrichOwnKeys /\ clock < MaxClock
   /\ clock' = clock + 1
-  /\ WriteDetails([val EXCEPT !["meta"] = V("import", clock + 1)], TRUE, Never)
+  /\ WriteDetails([val EXCEPT !["record"] = V("import", clock + 1)], TRUE, Never)
+  /\ UNCHANGED <<src, isPaper, stubs, filled, jobs, runs, written, doubled, became, asks,
+                 marks, markSnap, form, axv, sync, resynced, crashes, missed, lastMark, lostAt, enr>>
+
+\* Not as built: an enricher that reads the metadata first, then writes the whole of it
+EnrichRead ==
+  /\ ~EnrichOwnKeys /\ clock < MaxClock /\ ~enr.read
+  /\ enr' = [read |-> TRUE, snap |-> val]
+  /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
+                 doubled, became, asks, marks, markSnap, form, axv, sync, resynced, crashes,
+                 quiet, missed, lastMark, lostAt>>
+
+EnrichWrite ==
+  /\ enr.read /\ clock < MaxClock
+  /\ clock' = clock + 1
+  /\ WriteDetails([val EXCEPT !["meta"] = enr.snap["meta"],
+                              !["record"] = V("import", clock + 1)], TRUE, Never)
+  /\ enr' = NoSnap
   /\ UNCHANGED <<src, isPaper, stubs, filled, jobs, runs, written, doubled, became, asks,
                  marks, markSnap, form, axv, sync, resynced, crashes, missed, lastMark, lostAt>>
 
@@ -193,24 +222,25 @@ Ask(confirm) ==
   /\ clock' = clock + 1 /\ asks' = asks + 1 /\ runs' = runs + 1
   /\ jobs' = jobs \cup {NewJob(TRUE, clock + 1, confirm)}
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, written, doubled, became,
-                 marks, markSnap, form, axv, sync, resynced, crashes, quiet, missed, lastMark, lostAt>>
+                 marks, markSnap, form, axv, sync, resynced, crashes, quiet, missed, lastMark, lostAt, enr>>
 
 \* ---- Marking as a paper: from the page, or on the share screen ----
 CanMark == src = "pdf" /\ marks < MaxMarks /\ (~isPaper \/ ~MarkOnce)
 
 \* A two-step mark reads the metadata first
 MarkRead ==
-  /\ ~MarkInOneWrite /\ CanMark /\ markSnap = NoSnap
-  /\ markSnap' = val["meta"]
+  /\ ~MarkInOneWrite /\ CanMark /\ ~markSnap.read
+  /\ markSnap' = [read |-> TRUE, snap |-> val]
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, form, axv, sync, resynced, crashes, quiet,
-                 missed, lastMark, lostAt>>
+                 missed, lastMark, lostAt, enr>>
 
 Mark ==
   /\ CanMark
-  /\ MarkInOneWrite \/ markSnap # NoSnap
-  /\ LET meta == IF MarkInOneWrite THEN val["meta"] ELSE markSnap
-         new == [val EXCEPT !["meta"] = meta]
+  /\ MarkInOneWrite \/ markSnap.read
+  \* a two-step mark writes back the whole metadata it read
+  /\ LET new == IF MarkInOneWrite THEN val
+                ELSE [f \in Fields |-> IF f \in Metadata THEN markSnap.snap[f] ELSE val[f]]
      IN /\ WriteDetails(new, TRUE, Never)
         /\ lastMark' = (lastMark \/ new # val)
   /\ isPaper' = TRUE
@@ -218,7 +248,7 @@ Mark ==
   /\ became' = IF isPaper THEN became ELSE became + 1
   /\ runs' = runs + 1 /\ jobs' = jobs \cup {NewJob(FALSE, 0, FALSE)}
   /\ UNCHANGED <<src, stubs, filled, clock, written, doubled, asks, form, axv, sync,
-                 resynced, crashes, missed, lostAt>>
+                 resynced, crashes, missed, lostAt, enr>>
 
 \* ---- Extraction: read the PDF and the item, then write ----
 ExtractRead(j) ==
@@ -227,7 +257,7 @@ ExtractRead(j) ==
        jobs' = (jobs \ {j}) \cup {[j EXCEPT !.phase = "read", !.snap = val, !.found = found]}
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, runs, written,
                  doubled, became, asks, marks, markSnap, form, axv, sync, resynced, crashes,
-                 quiet, missed, lastMark, lostAt>>
+                 quiet, missed, lastMark, lostAt, enr>>
 
 \* The value the extraction's "owner typed" check sees
 Seen(j, f) == IF CheckInWrite THEN val[f] ELSE j.snap[f]
@@ -253,7 +283,7 @@ ExtractWrite(j) ==
   /\ jobs' = IF DoneInSameWrite THEN jobs \ {j}
              ELSE (jobs \ {j}) \cup {[j EXCEPT !.phase = "written"]}
   /\ UNCHANGED <<src, isPaper, stubs, filled, clock, runs, became, asks, marks, markSnap,
-                 form, axv, sync, resynced, crashes, lastMark, lostAt>>
+                 form, axv, sync, resynced, crashes, lastMark, lostAt, enr>>
 
 \* Without DoneInSameWrite, the request is marked done in a later step
 ExtractDone(j) ==
@@ -261,7 +291,7 @@ ExtractDone(j) ==
   /\ jobs' = jobs \ {j}
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, runs, written,
                  doubled, became, asks, marks, markSnap, form, axv, sync, resynced, crashes,
-                 quiet, missed, lastMark, lostAt>>
+                 quiet, missed, lastMark, lostAt, enr>>
 
 \* ---- A crash: what was in memory is lost; what was written stays ----
 \* A durable request is read again after the restart, and starts over
@@ -269,7 +299,7 @@ Crash ==
   /\ crashes < MaxCrashes
   /\ crashes' = crashes + 1
   /\ jobs' = IF DurableRequest THEN {[j EXCEPT !.phase = "asked"] : j \in jobs} ELSE {}
-  /\ markSnap' = NoSnap /\ form' = NoForm /\ sync' = NoSync
+  /\ markSnap' = NoSnap /\ form' = NoForm /\ sync' = NoSync /\ enr' = NoSnap
   /\ lostAt' = lostAt \cup {j.id : j \in {k \in jobs : k.phase # "written"}}
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, runs, written,
                  doubled, became, asks, marks, axv, resynced, quiet, missed, lastMark>>
@@ -280,7 +310,7 @@ ArxivUpdate ==
   /\ axv' = axv + 1
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, markSnap, form, sync, resynced, crashes,
-                 quiet, missed, lastMark, lostAt>>
+                 quiet, missed, lastMark, lostAt, enr>>
 
 \* The sync reads arXiv and the held paper (_held_paper), then writes (the upsert).
 \* The timer runs one sync at a time.
@@ -289,7 +319,7 @@ SyncRead ==
   /\ sync' = [ver |-> axv, snap |-> val, on |-> TRUE]
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, markSnap, form, axv, resynced, crashes, quiet,
-                 missed, lastMark, lostAt>>
+                 missed, lastMark, lostAt, enr>>
 
 \* Today's upsert: arXiv's title and authors, and the metadata as read, merged with arXiv's
 Upsert == [f \in Fields |-> CASE f \in Extracted -> V("import", sync.ver)
@@ -303,7 +333,7 @@ SyncWrite ==
         /\ resynced' = (resynced \/ new # val)
   /\ sync' = NoSync
   /\ UNCHANGED <<src, isPaper, stubs, filled, clock, jobs, runs, written, doubled, became,
-                 asks, marks, markSnap, form, axv, crashes, missed, lastMark, lostAt>>
+                 asks, marks, markSnap, form, axv, crashes, missed, lastMark, lostAt, enr>>
 
 \* An import of a stub's identifier fills the stub in (the ontology's general rule)
 FillStub(l) ==
@@ -311,13 +341,13 @@ FillStub(l) ==
   /\ filled' = filled \cup {l}
   /\ UNCHANGED <<src, isPaper, val, stubs, hist, shown, clock, jobs, runs, written, doubled,
                  became, asks, marks, markSnap, form, axv, sync, resynced, crashes, quiet,
-                 missed, lastMark, lostAt>>
+                 missed, lastMark, lostAt, enr>>
 
 JobStep == \E j \in jobs : ExtractRead(j) \/ ExtractWrite(j) \/ ExtractDone(j)
 
 Next ==
-  \/ \E f \in Fields : Edit(f)
-  \/ EditOpen \/ Enrich
+  \/ \E f \in Details : Edit(f)
+  \/ EditOpen \/ Enrich \/ EnrichRead \/ EnrichWrite
   \/ \E l \in LinkIds, w \in BOOLEAN : AddLink(l, w)
   \/ \E l \in LinkIds : RemoveLink(l) \/ FillStub(l)
   \/ \E c \in BOOLEAN : Ask(c)
@@ -343,14 +373,17 @@ HistoryKept == \A s \in shown : val[s[1]] = s[2] \/ s \in hist
 ExtractWhenAsked == runs = became + asks
 ExtractionsRun == <>[](jobs = {} /\ written = 1..runs)
 AtMostOnce == ~doubled
-\* R-3.6, as the owner settled it for arXiv: "First time but not resync"
+\* R-3.6, as the owner settled it for arXiv: "First time but not resync".
+\* It restates ResyncKeepsDetails: with it, SyncWrite writes the values it found.
 ResyncChangesNothing == ~resynced
 
 \* R-3.6: LeStash never quietly replaces a detail the owner typed: only an extraction the
 \* owner asked for after typing it, and confirmed, may replace it
 NoQuietReplace == quiet = {}
 
-\* R-3.1, R-3.3: an extraction fills what it found, except what the owner typed
+\* R-3.1, R-3.3: an extraction fills what it found, except what the owner typed.
+\* No case breaks it: in every alternative modelled, a found field is skipped only when
+\* the owner typed it. It guards against a check that skips more than that.
 FillsWhatItFound == missed = {}
 
 \* R-4.3: a paper has exactly one source; its external links are stubs, not sources.

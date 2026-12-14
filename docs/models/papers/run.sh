@@ -7,7 +7,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 jar="$HOME/.cache/tla2tools-936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88.jar"
 m=Papers
-base="MaxClock=3 MaxMarks=2 MaxArxiv=1 MaxCrashes=1 LinkIds={1} HistoryAgents=TRUE HistoryLinks=TRUE MarkInOneWrite=TRUE MarkOnce=TRUE EditWritesChanged=TRUE ExtractKeepsTyped=TRUE ExtractSinceAsked=FALSE AskConfirms=TRUE CheckInWrite=TRUE ResyncKeepsDetails=TRUE DurableRequest=TRUE DoneInSameWrite=TRUE StubsStayStubs=TRUE"
+base="MaxClock=3 MaxMarks=2 MaxArxiv=1 MaxCrashes=1 LinkIds={1} HistoryAgents=TRUE HistoryLinks=TRUE MarkInOneWrite=TRUE MarkOnce=TRUE EditWritesChanged=TRUE ExtractKeepsTyped=TRUE ExtractSinceAsked=FALSE AskConfirms=TRUE CheckInWrite=TRUE ResyncKeepsDetails=TRUE DurableRequest=TRUE DoneInSameWrite=TRUE StubsStayStubs=TRUE EnrichOwnKeys=TRUE"
 
 model_sha=$(sha256sum "$here/$m.tla" | cut -c1-12)
 commit=$(git -C "$here" log -1 --format=%h -- "$m.tla" 2>/dev/null)
@@ -59,6 +59,7 @@ run resync-overwrites-typed      INVARIANT NoQuietReplace       ResyncKeepsDetai
 run request-in-memory            PROPERTY  ExtractionsRun       DurableRequest=FALSE
 run done-in-a-later-step         INVARIANT AtMostOnce           DoneInSameWrite=FALSE
 run import-fills-a-stub          INVARIANT OneSource            StubsStayStubs=FALSE
+run enricher-writes-whole-blob   INVARIANT NoQuietReplace       EnrichOwnKeys=FALSE
 run reach-extract-across-edit    INVARIANT NeverExtractAcrossEdit
 run reach-typed-before-mark      INVARIANT NeverTypedBeforeMark
 run reach-two-extractions        INVARIANT NeverTwoExtractions
