@@ -24,10 +24,12 @@ plans it. Issue #499.
   - `meta`: the metadata: year, identifiers, notes, and the paper flag;
   - `authors`: the People in `item_agents`, in order; any add, remove or reorder is a new value;
   - `links`: the external links, each a stub linked `alternate_of`.
+- **The enricher's record** (`record`) is not a detail. It is the PDF enricher's own keys
+  in the same metadata as `meta`, so a write of the whole metadata carries both.
 - **The owner** edits a detail, adds a link with or without its identifier in one write
   (R-3.7), removes a link, and asks for the details to be extracted again.
   - Before a mark, only the title is editable, as in today's edit form.
-  - The edit form covers `title` and `meta`. A form that reads before it saves can be
+  - The edit form covers `title` and the whole metadata. A form that reads before it saves can be
     open while other writes land.
   - Asking again: the app asks before replacing what the owner typed, and the owner
     answers yes or no. Source: the paper's actions in
@@ -37,6 +39,10 @@ plans it. Issue #499.
 - **Marking** asks for one extraction, in the same write as the flag.
 - **Extraction** reads the PDF's document details (title and author), then writes.
   - The PDF may hold either, both or neither (R-3.3).
+  - Every extraction finds the same values. Each PDF version of a paper is taken to carry
+    its clean original's document details: an annotated state adds drawings, not new
+    details. No source confirms this. If a new version's details differed, its
+    extraction would be one more LeStash write, checked the same way, so no rule changes.
   - Between the read and the write the owner can edit, as #401's rule leaves a gap.
   - Several extractions can be running: the mark's, and the owner's asks.
 - **The arXiv sync** reads arXiv and the held paper, then writes, as today's code does:
@@ -45,13 +51,18 @@ plans it. Issue #499.
   - `_held_paper` reads the held metadata when the paper is yielded (same file);
   - `_UPSERT` in `packages/lestash/src/lestash/core/sync.py` then writes the title,
     author and metadata whenever they differ.
-  - The timer runs one sync at a time, so syncs never overlap here. In the design a
-    re-sync writes no details, so an overlap would change none.
-- **Other LeStash writers** to the metadata, such as the PDF enricher's record, change it
-  before a mark. After a mark, the owner's edits already change it, so they are left out
-  there to keep the runs small.
-- **A crash** loses what was in memory: an open form, a two-step mark's read, a sync, and
-  any extraction request not stored. What was written stays. One crash per run.
+  - One sync runs at a time here. This is an assumption: no source says a manual sync
+    (CLI or API) can't run beside the timer's. It doesn't matter in the design, where a
+    re-sync writes no details, so two at once change none. In today's code, an overlap
+    would only add more ways to fail.
+- **The PDF enricher** runs before and after a mark: re-enrichment, `lestash enrich --all`,
+  or POST /enrich. As built, `_update_parent_item`
+  (`packages/lestash/src/lestash/core/pdf_enrich/persistence.py:604`) reads the
+  metadata inside `write_transaction` (line 92) and sets only its own keys,
+  `pdf_sha256`, `extractor_version`, `enrichment_status` and `enriched_at` (lines
+  613-616), in that write. It never touches the title, author, identifiers or links.
+- **A crash** loses what was in memory: an open form, a two-step mark's or enricher's
+  read, a sync, and any extraction request not stored. What was written stays. One crash per run.
 - **History** keeps a field's old value when it changes, if the trigger saves that field.
 - **Writes are atomic.** Every write is one transaction.
 
@@ -77,6 +88,8 @@ Each is TRUE in the design run. Each FALSE case shows the rule it breaks.
   and read again after a restart.
 - `DoneInSameWrite`: an extraction's write also marks its request done, so it runs at most once.
 - `StubsStayStubs`: no import fills in a paper's external link stub (#476).
+- `EnrichOwnKeys`: the enricher sets only its own keys, inside one write, as built.
+  FALSE: it reads the metadata first, then writes the whole of it back.
 
 One more constant is FALSE in the design run:
 
@@ -102,8 +115,13 @@ One more constant is FALSE in the design run:
 - **"Latest is current"** holds because each write is atomic and saves what it replaced.
 - **`StaysPaper`:** once marked, the item stays a paper. Unmarking is parked, so only a
   lost flag can unmark it.
-- **`OneSource` restates `StubsStayStubs`.** Only `FillStub`, off in the design, gives a
-  stub a source of its own. The case shows the switch matters; it checks nothing more.
+- **Three rules restate their switch,** so they check nothing more than it:
+  - `OneSource` restates `StubsStayStubs`: only `FillStub`, off in the design, gives a
+    stub a source of its own.
+  - `ResyncChangesNothing` restates `ResyncKeepsDetails`: with it, a sync writes the
+    values it found.
+  - `FillsWhatItFound` fails in no case: in every alternative modelled, a found field is
+    skipped only when the owner typed it. It guards a future check that skips more.
 - **`MarkLosesNothing`** can fail only through `MarkInOneWrite = FALSE`. Files are not
   modelled: no modelled writer touches `item_media`. Notes are in the metadata, so a
   stale write of it is a lost note.
@@ -116,45 +134,46 @@ One more constant is FALSE in the design run:
 - Which author is principal (R-3.9) and a paper with no identifier (R-3.8): no state.
 - Re-extraction of an arXiv paper: extraction here reads the PDF only.
 - Fields are coarse: the title and author text are one field, and the year, identifiers,
-  notes and flag are another.
-  - So a stale write of the metadata is caught as a whole: `mark-writes-back-metadata`
-    and `stale-edit-form` show it.
-  - Two writes to different keys of the metadata, each written in one write, are not told
-    apart. No run backs a claim about that finer split.
+  notes and flag are another. Only the enricher's keys are split out.
+  - So a stale write of the metadata is caught as a whole: `mark-writes-back-metadata`,
+    `stale-edit-form` and `enricher-writes-whole-blob` show it.
+  - Two writes to different keys of the details' metadata, each in one write, are not
+    told apart. No run backs a claim about that finer split.
 - Unmarking: parked by the owner.
 
 ## Results
 
-Model `Papers.tla` sha256 `668457b8b86a`, commit `b14534a8`. Run 13 Dec 2026 with 3
+Model `Papers.tla` sha256 `5588f026e890`, commit `a4bf8c66`. Run 14 Dec 2026 with 3
 owner edits, link changes, asks or enricher writes; 2 mark presses; 1 new arXiv version;
 1 crash; and 1 link. Times are UTC.
 
 | Case | Outcome | States | Start | Finish | Seconds |
 |---|---|---|---|---|---|
-| Designed, every rule (`NoQuietReplace` conditional on #503) | pass | 2,850,686 | 20:29:57 | 20:33:22 | 205 |
-| History without authors | HistoryKept violated | 126 | 20:33:22 | 20:33:23 | 1 |
-| History without links | HistoryKept violated | 118 | 20:33:23 | 20:33:24 | 1 |
-| Mark writes back metadata read earlier | MarkLosesNothing violated | 584 | 20:33:24 | 20:33:25 | 1 |
-| Marking again extracts again | ExtractWhenAsked violated | 450 | 20:33:25 | 20:33:25 | 0 |
-| A stale edit form writes back its row | StaysPaper violated | 376 | 20:33:25 | 20:33:26 | 1 |
-| Extraction overwrites typed details | NoQuietReplace violated | 1,921 | 20:33:26 | 20:33:27 | 1 |
-| Extraction checks "unchanged since asked" instead | NoQuietReplace violated | 2,300 | 20:33:27 | 20:33:28 | 1 |
-| An ask replaces typed details without a yes | NoQuietReplace violated | 8,231 | 20:33:28 | 20:33:29 | 1 |
-| The typed check uses what was read while preparing | NoQuietReplace violated | 5,861 | 20:33:29 | 20:33:30 | 1 |
-| A re-sync writes details, as today (#502) | ResyncChangesNothing violated | 691 | 20:33:30 | 20:33:31 | 1 |
-| A re-sync overwrites typed details, as today (#502) | NoQuietReplace violated | 889 | 20:33:31 | 20:33:32 | 1 |
-| The extraction request is held in memory | ExtractionsRun violated | 78,206 | 20:33:32 | 20:33:36 | 4 |
-| The request is marked done in a later step | AtMostOnce violated | 83,318 | 20:33:36 | 20:33:38 | 2 |
-| An import fills in a link stub | OneSource violated | 538 | 20:33:38 | 20:33:39 | 1 |
-| Reach: owner edits between extraction read and write | violated, so it happens | 1,170 | 20:33:39 | 20:33:40 | 1 |
-| Reach: title typed, then marked | violated, so it happens | 167 | 20:33:40 | 20:33:41 | 1 |
-| Reach: an ask while the mark's extraction runs | violated, so it happens | 509 | 20:33:41 | 20:33:42 | 1 |
-| Reach: the PDF holds no details | violated, so it happens | 426 | 20:33:42 | 20:33:43 | 1 |
-| Reach: an author change in history | violated, so it happens | 109 | 20:33:43 | 20:33:43 | 0 |
-| Reach: a link change in history | violated, so it happens | 132 | 20:33:43 | 20:33:44 | 1 |
-| Reach: a confirmed ask replaces a typed value | violated, so it happens | 6,065 | 20:33:44 | 20:33:45 | 1 |
-| Reach: a crash before an extraction wrote, and it still ran | violated, so it happens | 7,156 | 20:33:45 | 20:33:46 | 1 |
-| Reach: owner edits between sync read and write | violated, so it happens | 779 | 20:33:46 | 20:33:47 | 1 |
+| Designed, every rule (`NoQuietReplace` conditional on #503) | pass | 3,167,126 | 06:30:38 | 06:34:27 | 229 |
+| History without authors | HistoryKept violated | 116 | 06:34:27 | 06:34:27 | 0 |
+| History without links | HistoryKept violated | 114 | 06:34:27 | 06:34:28 | 1 |
+| Mark writes back metadata read earlier | MarkLosesNothing violated | 608 | 06:34:28 | 06:34:29 | 1 |
+| Marking again extracts again | ExtractWhenAsked violated | 505 | 06:34:29 | 06:34:30 | 1 |
+| A stale edit form writes back its row | StaysPaper violated | 524 | 06:34:30 | 06:34:31 | 1 |
+| Extraction overwrites typed details | NoQuietReplace violated | 2,034 | 06:34:31 | 06:34:32 | 1 |
+| Extraction checks "unchanged since asked" instead | NoQuietReplace violated | 1,477 | 06:34:32 | 06:34:33 | 1 |
+| An ask replaces typed details without a yes | NoQuietReplace violated | 9,761 | 06:34:33 | 06:34:34 | 1 |
+| The typed check uses what was read while preparing | NoQuietReplace violated | 6,853 | 06:34:34 | 06:34:35 | 1 |
+| A re-sync writes details, as today (#502) | ResyncChangesNothing violated | 882 | 06:34:35 | 06:34:35 | 0 |
+| A re-sync overwrites typed details, as today (#502) | NoQuietReplace violated | 873 | 06:34:35 | 06:34:36 | 1 |
+| The extraction request is held in memory | ExtractionsRun violated | 102,065 | 06:34:36 | 06:34:40 | 4 |
+| The request is marked done in a later step | AtMostOnce violated | 161,934 | 06:34:40 | 06:34:43 | 3 |
+| An import fills in a link stub | OneSource violated | 686 | 06:34:43 | 06:34:44 | 1 |
+| The enricher writes back the whole metadata it read | NoQuietReplace violated | 2,401 | 06:34:44 | 06:34:45 | 1 |
+| Reach: owner edits between extraction read and write | violated, so it happens | 1,670 | 06:34:45 | 06:34:45 | 0 |
+| Reach: title typed, then marked | violated, so it happens | 276 | 06:34:45 | 06:34:46 | 1 |
+| Reach: an ask while the mark's extraction runs | violated, so it happens | 540 | 06:34:46 | 06:34:47 | 1 |
+| Reach: the PDF holds no details | violated, so it happens | 552 | 06:34:47 | 06:34:48 | 1 |
+| Reach: an author change in history | violated, so it happens | 122 | 06:34:48 | 06:34:49 | 1 |
+| Reach: a link change in history | violated, so it happens | 135 | 06:34:49 | 06:34:50 | 1 |
+| Reach: a confirmed ask replaces a typed value | violated, so it happens | 9,516 | 06:34:50 | 06:34:51 | 1 |
+| Reach: a crash before an extraction wrote, and it still ran | violated, so it happens | 7,328 | 06:34:51 | 06:34:52 | 1 |
+| Reach: owner edits between sync read and write | violated, so it happens | 1,088 | 06:34:52 | 06:34:52 | 0 |
 
 Larger runs (4 edits, or 2 links and 2 arXiv versions) did not finish in minutes, so the
 constants stay at these.
@@ -184,6 +203,9 @@ What the failing cases show:
   is never extracted.
 - **done-in-a-later-step:** an extraction writes, a crash comes before its request is
   marked done, and it runs again after the restart.
+- **enricher-writes-whole-blob:** the enricher reads the metadata, the owner marks the
+  item and types an identifier, and the enricher writes the old metadata back over it.
+  As built, the enricher sets only its own keys in one write, so this can't happen.
 - **import-fills-a-stub:** a stub merged into an imported item gives the paper a second
   item holding it, with a source of its own.
 
@@ -207,19 +229,28 @@ depends on:
 - 7 Dec 2026: external links are stubs, and history saves authors and links ("that's
   really clear… we now need to update the ontology first").
 
-Model review round 1, 13 Dec 2026:
+Model review round 1, 13 Dec 2026. The owner said each in session; each link is a
+comment that quotes those words from the session, not a comment the owner posted.
 
 - **r1.4b, is an arXiv sync an extraction?** "First time but not resync."
-  [On #502](https://github.com/thompsonson/lestash/issues/502#issuecomment-7679637539).
+  Quoted from session [on #502](https://github.com/thompsonson/lestash/issues/502#issuecomment-7679637539).
   The first import fills the details; a re-sync changes none. `ResyncKeepsDetails` is the
   design, and today's code is its FALSE case.
 - **r1.4a, the record that the owner typed a detail:** "A UI/UX review and design is
-  needed for updating the metadata." Quoted on
-  [#503](https://github.com/thompsonson/lestash/issues/503), raised for it. No mechanism
-  is chosen here; results that need it say "conditional on #503".
+  needed for updating the metadata." Quoted from session
+  [on #503](https://github.com/thompsonson/lestash/issues/503#issuecomment-7689791282).
+  No mechanism is chosen here; results that need it say "conditional on #503".
 - **#476, stubs:** "This seems good, let's try this out and see if it works."
-  [On #476](https://github.com/thompsonson/lestash/issues/476#issuecomment-7679688860).
+  Quoted from session [on #476](https://github.com/thompsonson/lestash/issues/476#issuecomment-7679688860).
   A paper's own address stays its `url`; only other links are stubs; no import fills one in.
+
+Model review round 2, 14 Dec 2026. The owner approved both proposals in session: "Yes
+please go ahead".
+
+- **r2.1, the enricher after a mark:** a code fact, not a decision. It runs after a mark,
+  and as built writes only its own keys in one write. Modelled as `EnrichOwnKeys`.
+- **r2.5:** the #503 decision now links to the comment that quotes the owner's words.
+  `NoQuietReplace` stays conditional on #503.
 
 Settled by existing docs, not by an owner's decision in this round:
 
