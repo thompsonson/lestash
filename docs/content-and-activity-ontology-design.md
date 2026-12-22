@@ -1028,7 +1028,10 @@ lives in `docs/models/papers/`.
   its DOI, is a stub holding the address and identifier, linked to the paper
   `alternate_of`: the same paper in another place. A preprint and its published version
   are one paper with two such links. A stub is not a source: a paper keeps one source.
-  Open: whether an import fills in such a stub, as it fills in other stubs (#476).
+  A paper's own address stays its `url`; only its other links are stubs. No import fills
+  in an external-link stub, unlike other stubs (#476; the owner, 13 Dec 2026: "This seems
+  good, let's try this out and see if it works",
+  [on #476](https://github.com/thompsonson/lestash/issues/476#issuecomment-7679688860)).
 - **Authors are People,** in `item_agents` with role `author` and a position, as arXiv
   papers are now.
 - **History covers authors and links.** `item_history` saves an item's title, author,
