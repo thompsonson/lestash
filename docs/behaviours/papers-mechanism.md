@@ -3,7 +3,7 @@
 How LeStash handles [papers](papers.md) today, and the alternatives for each change.
 **No alternative is chosen here:** the owner chooses, and the choice is recorded below.
 Papers add state, so they are modelled before any code; the model lives in LeStash, in
-`docs/models/papers/`.
+`docs/models/papers/`. Tracked in [#499](https://github.com/thompsonson/lestash/issues/499).
 
 As read on 6 Dec 2026, at `origin/main` 0ae7321; links, history and copies updated on 7
 Dec 2026, after #473.
