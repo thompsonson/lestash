@@ -60,6 +60,7 @@ Rough distribution: ~733 LinkedIn items total, mix of posts (ugcPosts), comments
 Query all LinkedIn items that are posts (not reactions/comments) and extract the activity URN from whichever field it's stored in. Build a dict mapping `urn → items.id`.
 
 Check these fields in order:
+
 - `metadata.post_id`
 - `source_id` (if it looks like a URN)
 - `metadata.raw` (may contain the URN)
@@ -68,6 +69,7 @@ Check these fields in order:
 ### 2. Update reactions and comments
 
 For each LinkedIn item where `metadata.reacted_to` or `metadata.commented_on` is set:
+
 1. Look up the URN in the mapping from step 1
 2. If found, `UPDATE items SET parent_id = ? WHERE id = ?`
 3. If not found, leave `parent_id` as NULL (the parent post isn't in the DB)
@@ -83,6 +85,7 @@ The default item listing already hides children (`AND parent_id IS NULL`). So on
 ## Implementation
 
 Implemented as:
+
 1. **`lestash linkedin backfill-parents`** CLI command — one-time backfill for existing items (with `--dry-run`)
 2. **Post-sync resolution** — `resolve_linkedin_parents()` runs automatically after `lestash sources sync` and `lestash linkedin fetch --changelog`
 3. **Core `upsert_item()` fix** — now persists `parent_id` from `ItemCreate` (was silently ignored)

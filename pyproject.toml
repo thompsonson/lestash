@@ -1,6 +1,6 @@
 [project]
 name = "le-stash-workspace"
-version = "1.134.1"
+version = "1.134.2"
 description = "Le Stash monorepo workspace - personal knowledge base CLI"
 readme = "README.md"
 license = {text = "AGPL-3.0-only"}
@@ -50,7 +50,7 @@ dev = [
     "pre-commit>=3.6.0",
     "types-toml>=0.10.0",
     "rust-just>=1.46.0",
-    "hypothesis==6.170.17",
+    "hypothesis==6.177.1",
 ]
 
 [tool.ruff]

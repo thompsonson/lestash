@@ -336,5 +336,6 @@ Run each on the same frozen test set and report per-kind Recall@20, MRR@10 and n
 7. **E6 — fusion and rerank.** RRF vs tuned convex combination; with and without MiniLM-L6 cross-encoder at top-30; record p50/p95 latency.
 8. **E7 — related items.** Content-only vs content + lexical vs content + lexical + graph, on the 30 seeds.
 9. **E8 (optional) — LLM enrichment.** Contextual prefixes or doc2query on one kind only, if a local LLM is acceptable.
+
 - Decide by paired significance per kind, not by the overall average. [J]
 - Pick the smallest model within noise of the best, because re-embedding and latency costs recur. [J]

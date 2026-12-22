@@ -301,10 +301,12 @@ Left for separate work: search ranking of near-empty sessions; speaker splits in
 ## Decided (11 Nov 2026)
 
 ### Library shelves
+
 - Books, Papers, Videos, Notebooks, Posts, Chats, Notes.
 - Shelves sort by what a thing *is*. Each item sits on one shelf: an exact scheme, in Rosenfeld and Morville's terms.
 
 ### Themes are not a shelf
+
 - A theme cuts across shelves: a paper, a video and a notebook can share one. That is an ambiguous, topic scheme, so it gets its own place beside the shelves.
 - **Collections and themes** is that place:
   - your collections, made by hand, as now;
@@ -320,11 +322,13 @@ Left for separate work: search ranking of near-empty sessions; speaker splits in
   - ~~A kept theme is a collection per question, step 2 of the reading loop (#338, #340).~~ Replaced on 27 Nov 2026: a kept theme is its own object, with your view, questions, positions and any number of collections. See "Themes, questions and positions" in [`content-and-activity-ontology-design.md`](content-and-activity-ontology-design.md).
 
 ### Channels
+
 - A channel is its own object on screen: **Channel**, beside Person and AI.
 - Underneath it stays a `people` row of kind `organization`; no new table.
 - They share one page, **People**, with a switch: People · Channels · AI. Each has its own card and page sections, such as "videos" and "you watched" for a channel.
 
 ### A channel is anything that publishes a series
+
 - Not only YouTube: a blog, a podcast, a newsletter or a mailing list is a channel too.
 - A channel is two things at once:
   - an agent that publishes (`schema:Organization`, ActivityStreams `Service` or `Group`);
@@ -336,9 +340,11 @@ Left for separate work: search ranking of near-empty sessions; speaker splits in
   - blogs need a feed source (RSS or Atom) when you start following any.
 
 ### Home is the Timeline
+
 - `/` opens today on the Timeline, with the search box at its top.
 
 ### The Feed goes
+
 - Its job, "what's new", becomes the Timeline's "added" entries, so a new item shows on the day it arrived.
 - Industry practice for activity streams, followed here:
   - **Aggregate** repeated activity by verb, object kind and time: "watched 61 videos" as one line that opens. Stream's aggregated feeds group by such a key, with a count and a few examples.
@@ -348,6 +354,7 @@ Left for separate work: search ranking of near-empty sessions; speaker splits in
 - Feed filters (source, own, subtypes) become Timeline filters: verb and kind.
 
 ### Order of work
+
 Decided by engineering, since each step needs the one before:
 
 1. Router and top bar; fixes #257. Server-side filters before paging.
@@ -490,12 +497,14 @@ One line each; the words the screens use.
 ### 6. Your think-aloud walkthrough
 
 How:
+
 - Use the app on your phone, then on the desktop.
 - Say aloud what you expect before each tap, and what surprised you after.
 - Record yourself, or jot one line per surprise. 20–30 minutes.
 - Don't explain the app to yourself: where you hesitate is the finding.
 
 Tasks:
+
 1. Find a paper you read last month, and open its PDF.
 2. See what you watched on a Saturday in October, then open one video's channel.
 3. Find what you asked Gemini about France on 1 Nov.
@@ -506,6 +515,7 @@ Tasks:
 8. On the phone: go from the Timeline to a book's highlights and back, using Back only.
 
 For each task, note:
+
 - did you find it;
 - how many taps or pages it took;
 - where you expected something that wasn't there;
@@ -515,14 +525,15 @@ Round 2 closes when the walkthrough has confirmed, changed or dropped each propo
 The confirmed changes then become the next waypoints in #268.
 
 ## References
+
 - Sophia Prater, Object-Oriented UX and the ORCA process.
 - Louis Rosenfeld and Peter Morville, *Information Architecture*: exact and ambiguous organisation schemes.
 - Marti Hearst, *Search User Interfaces*: faceted navigation.
 - Nielsen Norman Group, *Streams, Walls, and Feeds* (2010) and the 10 usability heuristics.
-- Stream, aggregated feeds: https://getstream.io/blog/scalable-activity-feed-architecture/
-- Chen and Jones, timeline landmarks for lifelogs: https://doras.dcu.ie/15978
-- Teraoka, calendar and timeline views of personal logs: https://link.springer.com/doi/10.1186/2192-1962-2-1
-- LifeLens 2.0, search with a timeline: https://doras.dcu.ie/30674/1/3643489.3661119.pdf
+- Stream, aggregated feeds: <https://getstream.io/blog/scalable-activity-feed-architecture/>
+- Chen and Jones, timeline landmarks for lifelogs: <https://doras.dcu.ie/15978>
+- Teraoka, calendar and timeline views of personal logs: <https://link.springer.com/doi/10.1186/2192-1962-2-1>
+- LifeLens 2.0, search with a timeline: <https://doras.dcu.ie/30674/1/3643489.3661119.pdf>
 
 ## Phone feedback (12 Nov 2026, #277)
 
@@ -661,6 +672,7 @@ Also seen: 44 themed items are already in 9 of your collections, and only 9 them
 ### 6. Your think-aloud walkthrough
 
 Tasks, on the phone then the desktop:
+
 1. Find the suggested themes, starting from the Timeline.
 2. Pick a theme about something you're working on now. Say why you think its items belong together.
 3. Keep it as a collection, named your own way, without its least relevant items.
@@ -756,6 +768,7 @@ So the walk was through the places an intention would have to appear:
 ### 6. Your think-aloud walkthrough
 
 Tasks, on the phone then the desktop:
+
 1. Create an intention for something you're working on, in your own words.
 2. From a paper's page, say that it serves the intention, as a landmark.
 3. From a collection's page, say that it serves the intention.
@@ -854,6 +867,7 @@ Read from the app's code and the live data, not yet walked on a phone:
 ### 6. Your think-aloud walkthrough
 
 Tasks, on the phone then the desktop:
+
 1. Share a PDF of a paper from the phone and mark it as a paper as you save it.
 2. Find "Sagas" and mark it as a paper.
 3. Correct Gray's title and principal author, then find the old values.

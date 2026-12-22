@@ -1,6 +1,6 @@
 # PDF Enrichment Design
 
-*Designed 2026-04-26 — Implementation pending*
+Designed 2026-04-26 — Implementation pending
 
 Companion to [`docs/adr/0001-pdf-enrichment-pipeline.md`](adr/0001-pdf-enrichment-pipeline.md). The ADR fixes the load-bearing decisions; this document describes how to build it.
 
@@ -65,6 +65,7 @@ class ExtractedAnnotation:
 ```
 
 Internal layout:
+
 - `pdf_enrich/__init__.py` — `enrich_pdf` orchestrator
 - `pdf_enrich/links.py` — `extract_links(doc) -> list[Link]` and `apply_links(markdown, links) -> markdown`
 - `pdf_enrich/images.py` — `extract_images(doc) -> list[ExtractedImage]` with `xref_hash` dedup
@@ -81,6 +82,7 @@ def persist_enrichment(conn: Connection, item_id: int, enriched: EnrichedPdf) ->
 ```
 
 Responsibilities:
+
 - Upload images via existing `add_item_media` and rewrite `placeholder:N` refs to `/api/media/{id}`.
 - Upsert child items (`source_type = 'pdf_annotation'`): match by strokes on the same page, else any shared stroke `/NM` on the same page with overlapping boxes, else unnamed ink by place. Children whose annotation is gone are kept and marked `removed_from_pdf` (ADR 0001 D6).
 - Write `items.content` and bump `metadata.pdf_sha256` + `metadata.extractor_version` + `metadata.enriched_at`.

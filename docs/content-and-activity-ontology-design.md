@@ -114,7 +114,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 
 ### Crosswalk
 
-**Objects**
+#### Objects
 
 | LeStash term | Published term | Match | Note |
 |---|---|---|---|
@@ -132,7 +132,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | File (by SHA-256) | `schema:MediaObject` | close | |
 | Vector | — | none | an index, not an object |
 
-**Item kinds**
+#### Item kinds
 
 | Kind | Published term | Match | Note |
 |---|---|---|---|
@@ -158,7 +158,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `email` | `schema:Conversation` of `schema:EmailMessage`s | close | a thread; each message in it is a `message` |
 | `transcript` | `schema:DigitalDocument` | broad | schema.org has `transcript` only as a property of media |
 
-**Links between items**
+#### Links between items
 
 | Link kind | Published term | Match | Note |
 |---|---|---|---|
@@ -171,7 +171,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `revision_of` | `prov:wasRevisionOf` | exact | |
 | `related` (vector suggestions, #219) | `dcterms:relation` | close | a suggested likeness, not a stated relation; not `skos:related`, which joins concepts |
 
-**Activity verbs**
+#### Activity verbs
 
 | Verb | Published term | Match | Note |
 |---|---|---|---|
@@ -192,7 +192,7 @@ A machine-readable version would use `owl:equivalentClass`, `rdfs:subClassOf` an
 | `saved` | ActivityStreams `Add` | close | schema.org has no saving action |
 | `imported` (#403) | ActivityStreams `Add` | broad | items brought in by a manual import |
 
-**People**
+#### People
 
 | LeStash term | Published term | Match |
 |---|---|---|
@@ -1028,7 +1028,10 @@ lives in `docs/models/papers/`.
   its DOI, is a stub holding the address and identifier, linked to the paper
   `alternate_of`: the same paper in another place. A preprint and its published version
   are one paper with two such links. A stub is not a source: a paper keeps one source.
-  Open: whether an import fills in such a stub, as it fills in other stubs (#476).
+  A paper's own address stays its `url`; only its other links are stubs. No import fills
+  in an external-link stub, unlike other stubs (#476; the owner, 13 Dec 2026: "This seems
+  good, let's try this out and see if it works",
+  [on #476](https://github.com/thompsonson/lestash/issues/476#issuecomment-7679688860)).
 - **Authors are People,** in `item_agents` with role `author` and a position, as arXiv
   papers are now.
 - **History covers authors and links.** `item_history` saves an item's title, author,

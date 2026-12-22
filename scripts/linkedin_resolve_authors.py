@@ -38,11 +38,7 @@ def walk_attributes(meta_raw: str) -> list[tuple[str, str]]:
         meta = json.loads(meta_raw)
     except (TypeError, json.JSONDecodeError):
         return out
-    msg = (
-        meta.get("raw", {})
-        .get("activity", {})
-        .get("message")
-    )
+    msg = meta.get("raw", {}).get("activity", {}).get("message")
     if not isinstance(msg, dict):  # ugcPosts have message as a plain string
         return out
     text = msg.get("text") or ""
@@ -140,9 +136,7 @@ def top_authors_with_names(
         if direct:
             return direct
         if urn in impersonator_bridges:
-            admin_names = sorted(
-                {urn_to_name.get(p) or p for p in impersonator_bridges[urn]}
-            )
+            admin_names = sorted({urn_to_name.get(p) or p for p in impersonator_bridges[urn]})
             return f"(company · admin: {', '.join(admin_names)})"
         return None
 
@@ -230,14 +224,17 @@ def main() -> int:
 
         if args.write:
             from lestash.core.database import upsert_person_profile
+
             written = 0
             for urn, name in new_from_mentions.items():
                 upsert_person_profile(conn, urn, display_name=name, source="mention")
                 written += 1
             print(f"\n## Wrote {written} names (source=mention)")
         else:
-            print(f"\n## Dry run. Re-run with --write to upsert "
-                  f"{len(new_from_mentions)} new pair(s) into the people tables.")
+            print(
+                f"\n## Dry run. Re-run with --write to upsert "
+                f"{len(new_from_mentions)} new pair(s) into the people tables."
+            )
         return 0
     finally:
         conn.close()
