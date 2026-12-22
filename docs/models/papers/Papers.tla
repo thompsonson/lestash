@@ -54,7 +54,7 @@ V(w, n) == [by |-> w, n |-> n]
 \* to carry the same document details as its clean original (see the README).
 Ext == V("extract", 0)
 NoVals == [f \in Fields |-> V("none", 0)]
-NoSnap == [read |-> FALSE, snap |-> NoVals]   \* a two-step mark or enricher has read nothing yet
+NoSnap == [read |-> FALSE, snap |-> NoVals, paper |-> FALSE]   \* a two-step mark or enricher has read nothing yet
 NoSync == [ver |-> 0, snap |-> NoVals, on |-> FALSE]
 NoForm == [snap |-> NoVals, paper |-> FALSE, open |-> FALSE]
 
@@ -197,7 +197,7 @@ Enrich ==
 \* Not as built: an enricher that reads the metadata first, then writes the whole of it
 EnrichRead ==
   /\ ~EnrichOwnKeys /\ clock < MaxClock /\ ~enr.read
-  /\ enr' = [read |-> TRUE, snap |-> val]
+  /\ enr' = [read |-> TRUE, snap |-> val, paper |-> isPaper]
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, markSnap, form, axv, sync, resynced, crashes,
                  quiet, missed, lastMark, lostAt>>
@@ -207,8 +207,10 @@ EnrichWrite ==
   /\ clock' = clock + 1
   /\ WriteDetails([val EXCEPT !["meta"] = enr.snap["meta"],
                               !["record"] = V("import", clock + 1)], TRUE, Never)
+  \* the paper flag is in the metadata, so the old flag goes back with it
+  /\ isPaper' = IF src = "pdf" THEN enr.paper ELSE isPaper
   /\ enr' = NoSnap
-  /\ UNCHANGED <<src, isPaper, stubs, filled, jobs, runs, written, doubled, became, asks,
+  /\ UNCHANGED <<src, stubs, filled, jobs, runs, written, doubled, became, asks,
                  marks, markSnap, form, axv, sync, resynced, crashes, missed, lastMark, lostAt>>
 
 \* confirm: the owner's answer when asked whether to replace what they typed
@@ -230,7 +232,7 @@ CanMark == src = "pdf" /\ marks < MaxMarks /\ (~isPaper \/ ~MarkOnce)
 \* A two-step mark reads the metadata first
 MarkRead ==
   /\ ~MarkInOneWrite /\ CanMark /\ ~markSnap.read
-  /\ markSnap' = [read |-> TRUE, snap |-> val]
+  /\ markSnap' = [read |-> TRUE, snap |-> val, paper |-> isPaper]
   /\ UNCHANGED <<src, isPaper, val, stubs, filled, hist, shown, clock, jobs, runs, written,
                  doubled, became, asks, marks, form, axv, sync, resynced, crashes, quiet,
                  missed, lastMark, lostAt, enr>>

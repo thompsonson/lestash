@@ -60,6 +60,7 @@ run request-in-memory            PROPERTY  ExtractionsRun       DurableRequest=F
 run done-in-a-later-step         INVARIANT AtMostOnce           DoneInSameWrite=FALSE
 run import-fills-a-stub          INVARIANT OneSource            StubsStayStubs=FALSE
 run enricher-writes-whole-blob   INVARIANT NoQuietReplace       EnrichOwnKeys=FALSE
+run enricher-drops-the-flag      INVARIANT StaysPaper           EnrichOwnKeys=FALSE
 run reach-extract-across-edit    INVARIANT NeverExtractAcrossEdit
 run reach-typed-before-mark      INVARIANT NeverTypedBeforeMark
 run reach-two-extractions        INVARIANT NeverTwoExtractions
