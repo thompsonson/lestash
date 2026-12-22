@@ -70,4 +70,3 @@ run reach-links-in-history       INVARIANT NeverLinksInHistory
 run reach-confirmed-replace      INVARIANT NeverConfirmedReplace
 run reach-run-after-crash        INVARIANT NeverRunAfterCrash
 run reach-sync-across-edit       INVARIANT NeverSyncAcrossEdit
-

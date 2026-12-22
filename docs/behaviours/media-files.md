@@ -11,7 +11,7 @@ rows of pictures a rerun no longer finds. Drive document pictures (#394) drop th
 pictures a document no longer has. A dropped row's file stays on disk, and nothing ever
 removes it. The space it takes is never given back. Tracked in #430.
 
-#430 names the media folder. On the live data, 13 Dec 2026, the leftover files are in the
+Issue #430 names the media folder. On the live data, 13 Dec 2026, the leftover files are in the
 file store instead:
 
 - The media folder holds no files. Every row that names a media-folder file has been
