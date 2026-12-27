@@ -507,6 +507,7 @@ class TranscribeResponse(BaseModel):
     item_id: int
     title: str
     parent_id: int | None = None  # the item the note went under, if any
+    transcript_id: int | None = None  # the transcript under a kept recording (item_id)
 
 
 class TagInfo(BaseModel):

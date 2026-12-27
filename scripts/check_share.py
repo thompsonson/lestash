@@ -124,6 +124,40 @@ def open_modals(page: Page) -> list[str]:
     )
 
 
+def check_keep(page: Page, checks: Checks, audio: bool) -> None:
+    """Keep recording: offered for a recording only, ticked, and sent as chosen (#506)."""
+    box = page.locator("#share-file-keep")
+    checks.check(
+        f"  ...Keep recording is {'' if audio else 'not '}offered", box.is_visible() == audio
+    )
+    if not audio:
+        return
+    checks.check("  ...and starts ticked", box.is_checked())
+    sent: list[str] = []
+
+    def transcribed(route):
+        sent.append(route.request.post_data_buffer.decode("utf-8", "replace"))
+        route.fulfill(status=422, json={"detail": "No speech detected in audio"})
+
+    page.route("**/api/voice/transcribe", transcribed)
+    for keep in (True, False):
+        if not keep:
+            page.evaluate(
+                "s => { window.__share = s;"
+                " document.dispatchEvent(new Event('visibilitychange')); }",
+                one("audio/mp4", "memo.m4a"),
+            )
+            page.wait_for_selector("#share-file-modal.open", timeout=8000)
+            checks.check("  ...opened again, it is ticked again", box.is_checked())
+            box.uncheck()
+            hint = page.inner_text("#share-file-keep-hint")
+            checks.check("  ...unticked, it says the recording is deleted", "deleted" in hint)
+        page.click("#share-file-save")
+        page.wait_for_timeout(500)
+        part = f'name="keep_recording"\r\n\r\n{str(keep).lower()}\r\n'
+        checks.check(f"  ...saved with keep_recording={str(keep).lower()}", part in sent[-1])
+
+
 def run(port: int) -> list[str]:
     checks = Checks()
     http = f"http://127.0.0.1:{port}"
@@ -165,6 +199,8 @@ def run(port: int) -> list[str]:
             page.wait_for_timeout(300)
             again = page.evaluate("window.__reads")
             checks.check("  ...and it is handled once", sorted(again) == sorted(wanted))
+            if modal == "share-file-modal":
+                check_keep(page, checks, audio=share["mimeType"].startswith("audio/"))
             checks.check(
                 f"  ...with no page errors{'' if not errors else f': {errors}'}", not errors
             )

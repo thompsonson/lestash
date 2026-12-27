@@ -2822,14 +2822,14 @@ function refreshAfterShare() {
 }
 
 // A shared recording saved as a new note: transcribed on the Notes tab
-async function transcribeSharedAudio(file) {
+async function transcribeSharedAudio(file, { keep }) {
   navigate('/notes');
   const uploadBtn = document.getElementById('upload-btn');
   const recordStatus = document.getElementById('record-status');
   if (uploadBtn) { uploadBtn.style.pointerEvents = 'none'; uploadBtn.style.opacity = '0.5'; uploadBtn.innerText = 'Transcribing...'; }
   if (recordStatus) recordStatus.textContent = `Uploading ${file.name}...`;
   try {
-    const data = await transcribeAudioFile(file);
+    const data = await transcribeAudioFile(file, { keep });
     if (data) {
       if (recordStatus) recordStatus.textContent = `${data.text.split(' ').length} words transcribed`;
       showToast(`Saved: ${data.title}`, 'ok');
@@ -2883,7 +2883,7 @@ audioFileInput.addEventListener('change', async () => {
   audioFileInput.value = '';
 });
 
-async function transcribeAudioFile(file) {
+async function transcribeAudioFile(file, { keep = false } = {}) {
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   if (!SUPPORTED_AUDIO.has(ext)) {
     showToast(`Unsupported format: ${ext}. Use aac, m4a, mp3, wav, ogg, flac, or webm.`, 'error');
@@ -2897,6 +2897,7 @@ async function transcribeAudioFile(file) {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('title', file.name.replace(/\.[^.]+$/, ''));
+  formData.append('keep_recording', String(keep));
   return await api('/api/voice/transcribe', {
     method: 'POST',
     body: formData,
