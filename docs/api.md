@@ -736,6 +736,19 @@ Delete a media attachment. (status 204)
 
 ## Voice
 
+### `GET /api/voice/models`
+
+The speech models `POST /api/voice/transcribe` accepts, and the default.
+
+**Response:** `{ "default": "base.en", "models": ["base.en", "base", "small", "large-v3-turbo"] }`
+
+- `base.en` hears English only: French comes out as English nonsense.
+- The others hear French, English and more, and find the language themselves.
+- `large-v3-turbo` is the most accurate and the slowest: about half the recording's length on the home server's CPU.
+- The first use of a model downloads it, up to 1.6 GB for `large-v3-turbo`.
+
+---
+
 ### `POST /api/voice/transcribe`
 
 Upload audio, transcribe via Whisper, save as voice note item.
@@ -743,7 +756,7 @@ Upload audio, transcribe via Whisper, save as voice note item.
 **Form fields:**
 
 - `file` — audio file (.aac, .m4a, .mp3, .wav, .ogg, .flac, .webm; max 50MB)
-- `model` — Whisper model (default: `base.en`)
+- `model` — a name from `GET /api/voice/models` (default: `base.en`); any other is a 400
 - `title` — optional title override
 - `parent_id` — optional item to save it under
 - `keep_recording` — `true` keeps the audio (default: `false`, the audio is deleted)

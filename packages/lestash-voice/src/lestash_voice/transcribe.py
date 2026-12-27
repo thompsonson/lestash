@@ -8,9 +8,9 @@ from pathlib import Path
 from faster_whisper import WhisperModel
 from lestash.core import paths
 
-logger = logging.getLogger(__name__)
+from lestash_voice.models import DEFAULT_MODEL, MODELS
 
-DEFAULT_MODEL = "base.en"
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -30,13 +30,15 @@ def get_model_path() -> Path:
     return model_dir
 
 
-@functools.lru_cache(maxsize=4)
+# One at a time: large-v3-turbo alone holds more than 1 GB until another takes its place
+@functools.lru_cache(maxsize=1)
 def _get_model(model_name: str, device: str) -> WhisperModel:
     """Load and cache a WhisperModel instance."""
     logger.info("Loading whisper model '%s' (device=%s)", model_name, device)
     return WhisperModel(
         model_name,
         device=device,
+        compute_type=MODELS.get(model_name, "default"),
         download_root=str(get_model_path()),
     )
 
@@ -50,7 +52,7 @@ def transcribe_file(
 
     Args:
         file_path: Path to audio file (m4a, mp3, wav, etc.).
-        model_name: Whisper model size (tiny, base, small, medium, large-v3).
+        model_name: One of ``MODELS``, or another Whisper model's name.
         device: Compute device — "auto", "cpu", or "cuda".
 
     Returns:

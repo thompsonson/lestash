@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from lestash.core import paths
-from lestash_voice.transcribe import TranscriptionResult, transcribe_file
+from lestash_voice.transcribe import TranscriptionResult, _get_model, transcribe_file
 
 # Read at import, before the test environment moves HOME and clears XDG_*: where the
 # real Whisper models are
@@ -68,6 +68,39 @@ class TestTranscribeFile:
 
         assert result.text == ""
         assert result.duration_seconds == 2.0
+
+
+class TestGetModel:
+    """How each model is loaded (#506)."""
+
+    @pytest.fixture(autouse=True)
+    def _fresh_cache(self):
+        _get_model.cache_clear()
+        yield
+        _get_model.cache_clear()
+
+    @pytest.mark.parametrize(
+        ("name", "compute_type"),
+        [
+            ("base.en", "default"),
+            ("base", "int8"),
+            ("small", "int8"),
+            ("large-v3-turbo", "int8"),
+            ("tiny", "default"),  # not in the list: the command line takes any
+        ],
+    )
+    def test_number_format(self, name, compute_type):
+        with patch("lestash_voice.transcribe.WhisperModel") as whisper:
+            _get_model(name, "cpu")
+        assert whisper.call_args.args == (name,)
+        assert whisper.call_args.kwargs["compute_type"] == compute_type
+
+    def test_one_model_is_held_at_a_time(self):
+        """A second model takes the first one's place in memory."""
+        with patch("lestash_voice.transcribe.WhisperModel") as whisper:
+            for name in ("small", "small", "large-v3-turbo", "small"):
+                _get_model(name, "cpu")
+        assert [c.args[0] for c in whisper.call_args_list] == ["small", "large-v3-turbo", "small"]
 
 
 class TestSilence:

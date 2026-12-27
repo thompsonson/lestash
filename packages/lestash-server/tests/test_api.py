@@ -1154,6 +1154,43 @@ class TestVoiceTranscribe:
         assert data["item_id"] > 0
         assert data["title"] == "recording"
 
+    def test_speech_models(self, client):
+        """The models are listed by name, with the one used when none is named (#506)."""
+        body = client.get("/api/voice/models").json()
+        assert body == {
+            "default": "base.en",
+            "models": ["base.en", "base", "small", "large-v3-turbo"],
+        }
+
+    @pytest.mark.parametrize("name", ["base.en", "base", "small", "large-v3-turbo", None])
+    def test_transcribe_with_each_model(self, client, monkeypatch, tmp_path, name):
+        """The named model does the transcribing; with none named, the default does."""
+        monkeypatch.setattr("lestash_server.routes.voice.Path.home", lambda: tmp_path)
+        with patch(
+            "lestash_voice.transcribe.transcribe_file", return_value=self._speech()
+        ) as transcribe:
+            resp = client.post(
+                "/api/voice/transcribe",
+                files={"file": ("memo.m4a", io.BytesIO(b"fake m4a"), "audio/mp4")},
+                data={"model": name} if name else {},
+            )
+        assert resp.status_code == 201
+        assert transcribe.call_args.kwargs["model_name"] == (name or "base.en")
+
+    @pytest.mark.parametrize("name", ["someone/their-model", "../base", "large-v9"])
+    def test_transcribe_with_an_unknown_model(self, client, name):
+        """An unknown name is refused before any transcribing, so nothing is downloaded."""
+        with patch("lestash_voice.transcribe.transcribe_file") as transcribe:
+            resp = client.post(
+                "/api/voice/transcribe",
+                files={"file": ("memo.m4a", io.BytesIO(b"fake m4a"), "audio/mp4")},
+                data={"model": name},
+            )
+        assert resp.status_code == 400
+        assert "Unknown model" in resp.json()["detail"]
+        assert "large-v3-turbo" in resp.json()["detail"]
+        transcribe.assert_not_called()
+
     def test_transcribe_custom_title(self, client, monkeypatch, tmp_path):
         """Should use custom title when provided."""
         monkeypatch.setattr("lestash_server.routes.voice.Path.home", lambda: tmp_path)
