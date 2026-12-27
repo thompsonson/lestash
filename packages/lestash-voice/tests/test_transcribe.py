@@ -1,9 +1,13 @@
 """Tests for voice transcription module."""
 
+import time
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
 
 import pytest
 from lestash.core import paths
+from lestash_voice import transcribe
 from lestash_voice.transcribe import TranscriptionResult, _get_model, transcribe_file
 
 # Read at import, before the test environment moves HOME and clears XDG_*: where the
@@ -74,10 +78,8 @@ class TestGetModel:
     """How each model is loaded (#506)."""
 
     @pytest.fixture(autouse=True)
-    def _fresh_cache(self):
-        _get_model.cache_clear()
-        yield
-        _get_model.cache_clear()
+    def _none_held(self, monkeypatch):
+        monkeypatch.setattr(transcribe, "_held", None)
 
     @pytest.mark.parametrize(
         ("name", "compute_type"),
@@ -95,12 +97,59 @@ class TestGetModel:
         assert whisper.call_args.args == (name,)
         assert whisper.call_args.kwargs["compute_type"] == compute_type
 
-    def test_one_model_is_held_at_a_time(self):
-        """A second model takes the first one's place in memory."""
-        with patch("lestash_voice.transcribe.WhisperModel") as whisper:
+    def test_the_old_model_goes_before_the_new_one_loads(self):
+        """Two models are never in memory together."""
+        loaded = weakref.WeakSet()
+        loads = []
+
+        class Model:
+            def __init__(self, name, **_kwargs):
+                loads.append((name, len(loaded)))
+                loaded.add(self)
+
+        with patch("lestash_voice.transcribe.WhisperModel", Model):
             for name in ("small", "small", "large-v3-turbo", "small"):
                 _get_model(name, "cpu")
-        assert [c.args[0] for c in whisper.call_args_list] == ["small", "large-v3-turbo", "small"]
+        assert loads == [("small", 0), ("large-v3-turbo", 0), ("small", 0)]
+
+    def test_a_model_that_fails_to_load_is_not_held(self):
+        with (
+            patch("lestash_voice.transcribe.WhisperModel", side_effect=RuntimeError("no disk")),
+            pytest.raises(RuntimeError),
+        ):
+            _get_model("small", "cpu")
+        with patch("lestash_voice.transcribe.WhisperModel") as whisper:
+            assert _get_model("small", "cpu") is whisper.return_value
+
+    def test_recordings_take_turns(self, tmp_path):
+        """A second recording waits until the first has been read to its end."""
+        audio_file = tmp_path / "memo.wav"
+        audio_file.write_bytes(b"fake audio")
+        busy, most = 0, 0
+
+        class Model:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def transcribe(self, *_args, **_kwargs):
+                def segments():
+                    nonlocal busy, most
+                    busy += 1
+                    most = max(most, busy)
+                    time.sleep(0.05)
+                    busy -= 1
+                    yield MagicMock(text="Bonjour.")
+
+                return segments(), MagicMock(duration=1.0, language="fr")
+
+        names = ["small", "large-v3-turbo", "small", "base"]
+        with (
+            patch("lestash_voice.transcribe.WhisperModel", Model),
+            ThreadPoolExecutor(4) as pool,
+        ):
+            results = list(pool.map(lambda n: transcribe_file(audio_file, model_name=n), names))
+        assert most == 1
+        assert [r.model for r in results] == names
 
 
 class TestSilence:
@@ -109,7 +158,6 @@ class TestSilence:
     def test_silence_invents_nothing(self, tmp_path, monkeypatch):
         import wave
 
-        from lestash_voice import transcribe
         from lestash_voice.transcribe import DEFAULT_MODEL
 
         if not any(REAL_WHISPER_MODELS.glob(f"*{DEFAULT_MODEL}")):

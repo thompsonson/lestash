@@ -1,7 +1,7 @@
 """Whisper transcription using faster-whisper."""
 
-import functools
 import logging
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,17 +30,28 @@ def get_model_path() -> Path:
     return model_dir
 
 
-# One at a time: large-v3-turbo alone holds more than 1 GB until another takes its place
-@functools.lru_cache(maxsize=1)
+# One model in memory, and one recording at a time: large-v3-turbo alone takes up to
+# 3 GB. Hold _lock to load or use the model; a second recording waits for the first.
+_lock = threading.Lock()
+_held: tuple[tuple[str, str], WhisperModel] | None = None
+
+
 def _get_model(model_name: str, device: str) -> WhisperModel:
-    """Load and cache a WhisperModel instance."""
+    """The model held in memory, or the named one in its place. Call it with _lock held."""
+    global _held
+    key = (model_name, device)
+    if _held is not None and _held[0] == key:
+        return _held[1]
+    _held = None  # the old one goes before the new one loads
     logger.info("Loading whisper model '%s' (device=%s)", model_name, device)
-    return WhisperModel(
+    model = WhisperModel(
         model_name,
         device=device,
         compute_type=MODELS.get(model_name, "default"),
         download_root=str(get_model_path()),
     )
+    _held = (key, model)
+    return model
 
 
 def transcribe_file(
@@ -63,15 +74,14 @@ def transcribe_file(
         msg = f"Audio file not found: {file_path}"
         raise FileNotFoundError(msg)
 
-    model = _get_model(model_name, device)
-
-    logger.info("Transcribing %s", file_path.name)
-    # Silent stretches are dropped before Whisper hears them: given silence, it
-    # invents phrases such as "Thank you very much." (#454). The transcribe worker
-    # does the same (core/transcribe_worker.py)
-    segments, info = model.transcribe(str(file_path), vad_filter=True)
-
-    text_parts = [segment.text for segment in segments]
+    with _lock:
+        logger.info("Transcribing %s", file_path.name)
+        # Silent stretches are dropped before Whisper hears them: given silence, it
+        # invents phrases such as "Thank you very much." (#454). The transcribe worker
+        # does the same (core/transcribe_worker.py)
+        segments, info = _get_model(model_name, device).transcribe(str(file_path), vad_filter=True)
+        # Whisper does the work here, as the segments are read
+        text_parts = [segment.text for segment in segments]
     full_text = " ".join(text_parts).strip()
 
     logger.info(
