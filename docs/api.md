@@ -745,6 +745,10 @@ Upload audio, transcribe via Whisper, save as voice note item.
 - `file` — audio file (.aac, .m4a, .mp3, .wav, .ogg, .flac, .webm; max 50MB)
 - `model` — Whisper model (default: `base.en`)
 - `title` — optional title override
+- `parent_id` — optional item to save it under
+- `keep_recording` — `true` keeps the audio (default: `false`, the audio is deleted)
+
+With `keep_recording`, `item_id` is the recording: a note with the audio, whose text is `(audio recording)`. Its transcript is a note under it, `transcript_id`, with `metadata.model` and `metadata.language`. Without it, `item_id` is the transcript and `transcript_id` is null. A failed transcription saves nothing.
 
 **Response:**
 
@@ -755,7 +759,9 @@ Upload audio, transcribe via Whisper, save as voice note item.
   "duration_seconds": 45.2,
   "model": "base.en",
   "item_id": 12345,
-  "title": "Voice note 2026-04-04 12:30"
+  "title": "Voice note 2026-04-04 12:30",
+  "parent_id": null,
+  "transcript_id": null
 }
 ```
 

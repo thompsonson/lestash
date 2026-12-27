@@ -19,6 +19,21 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
+# What a browser plays each kept recording as. A phone's own name for a type (audio/m4a)
+# and the system's guess (audio/mp4a-latm) are not always ones it knows.
+AUDIO_MIME = {
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
+    ".webm": "audio/webm",
+}
+
+# A kept recording's own text: its transcripts are the notes under it
+RECORDING_TEXT = "(audio recording)"
+
 DEFAULT_PROMPT = (
     "Clean up this voice note transcript. Fix grammar, remove filler words "
     "(um, uh, like, you know), improve punctuation, and organize into clear "
@@ -103,18 +118,24 @@ async def transcribe_audio(
     model: str = Form("base.en"),
     title: str | None = Form(None),
     parent_id: int | None = Form(None),
+    keep_recording: bool = Form(False),
 ):
     """Upload an audio file, transcribe via Whisper, and save as a voice note.
 
     Accepts aac, m4a, mp3, wav, ogg, flac, or webm files (max 50MB). With ``parent_id``
     the note goes under that item (#114). If the item is deleted while the audio is
     transcribed, the note is saved on its own, and the response's ``parent_id`` is None.
+
+    With ``keep_recording`` the recording is the item, with its audio, and the transcript
+    is a note under it that names the model (#506). Both are saved once the transcript is
+    ready, together: a failure saves neither. Without it, the audio is deleted.
     """
-    from lestash.core.database import upsert_item
+    from lestash.core.blobs import BlobStore, store_root
+    from lestash.core.database import add_item_media, upsert_item, write_transaction
     from lestash.models.item import ItemCreate
     from lestash_voice.transcribe import transcribe_file
 
-    from lestash_server.deps import get_db
+    from lestash_server.deps import get_config, get_db
 
     # Validate file extension
     original_filename = file.filename or "recording.wav"
@@ -143,41 +164,77 @@ async def transcribe_audio(
     temp_path = cache_dir / temp_filename
     temp_path.write_bytes(data)
 
+    blob = None
     try:
-        result = await asyncio.to_thread(transcribe_file, str(temp_path), model_name=model)
-    except Exception as e:
-        logger.exception("Transcription failed for %s", original_filename)
-        raise HTTPException(status_code=500, detail=f"Transcription failed: {e}") from None
+        try:
+            result = await asyncio.to_thread(transcribe_file, str(temp_path), model_name=model)
+        except Exception as e:
+            logger.exception("Transcription failed for %s", original_filename)
+            raise HTTPException(status_code=500, detail=f"Transcription failed: {e}") from None
+        if not result.text:
+            raise HTTPException(status_code=422, detail="No speech detected in audio")
+        if keep_recording:
+            # Into the file store before the write opens: no slow work inside it (#401)
+            store = BlobStore(store_root(get_config()))
+            try:
+                blob = await asyncio.to_thread(store.put_file, temp_path)
+            except OSError as e:
+                logger.exception("Could not keep the recording %s", original_filename)
+                raise HTTPException(
+                    status_code=500, detail=f"Could not keep the recording: {e}"
+                ) from None
     finally:
         temp_path.unlink(missing_ok=True)
-
-    if not result.text:
-        raise HTTPException(status_code=422, detail="No speech detected in audio")
 
     # Save as item
     source_id = f"voice-file-{uuid.uuid4().hex[:8]}-{Path(original_filename).stem}"
     note_title = title or Path(original_filename).stem
+    file_info = {
+        "duration_seconds": result.duration_seconds,
+        "original_filename": original_filename,
+        "input_type": "file",
+    }
+    heard_by = {"model": result.model, "language": result.language}
+    now = datetime.now(UTC)
     item = ItemCreate(
         source_type="voice",
         source_id=source_id,
         title=note_title,
-        content=result.text,
-        created_at=datetime.now(UTC),
+        content=result.text if blob is None else RECORDING_TEXT,
+        created_at=now,
         is_own_content=True,
-        metadata={
-            "duration_seconds": result.duration_seconds,
-            "model": result.model,
-            "language": result.language,
-            "original_filename": original_filename,
-            "input_type": "file",
-        },
+        metadata=file_info | heard_by if blob is None else file_info,
     )
 
-    with get_db() as conn:
+    transcript_id = None
+    with get_db() as conn, write_transaction(conn):
         # Transcribing takes a while: the item may have been deleted since
         if parent_id is not None and _item_exists(conn, parent_id):
             item.parent_id = parent_id
-        item_id = upsert_item(conn, item)
+        item_id = upsert_item(conn, item, _commit=False)
+        if blob is not None:
+            add_item_media(
+                conn,
+                item_id,
+                media_type="audio",
+                mime_type=AUDIO_MIME[ext],
+                alt_text=original_filename,
+                source_origin="upload",
+                sha256=blob.sha256,
+                size=blob.size,
+                _commit=False,
+            )
+            transcript = ItemCreate(
+                source_type="voice",
+                source_id=f"{source_id}-transcript-{result.model}",
+                title=f"{note_title} ({result.model})",
+                content=result.text,
+                created_at=now,
+                is_own_content=True,
+                parent_id=item_id,
+                metadata=heard_by | {"input_type": "transcript"},
+            )
+            transcript_id = upsert_item(conn, transcript, _commit=False)
 
     return TranscribeResponse(
         text=result.text,
@@ -187,6 +244,7 @@ async def transcribe_audio(
         item_id=item_id,
         title=note_title,
         parent_id=item.parent_id,
+        transcript_id=transcript_id,
     )
 
 

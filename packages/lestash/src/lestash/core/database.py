@@ -1920,12 +1920,13 @@ def delete_person_profile(conn: sqlite3.Connection, urn: str) -> bool:
     return cursor.rowcount > 0
 
 
-def upsert_item(conn: sqlite3.Connection, item: ItemCreate) -> int:
+def upsert_item(conn: sqlite3.Connection, item: ItemCreate, *, _commit: bool = True) -> int:
     """Insert or update an item in the database.
 
     Args:
         conn: Database connection.
         item: ItemCreate instance to persist.
+        _commit: False when the caller commits, to write several items together.
 
     Returns:
         The item ID of the inserted or updated row.
@@ -1981,7 +1982,8 @@ def upsert_item(conn: sqlite3.Connection, item: ItemCreate) -> int:
     record_activities(conn, item_id, item.activities)
 
     mark_recent_history(conn, pre_max, "sync", item_ids=[item_id])
-    conn.commit()
+    if _commit:
+        conn.commit()
 
     # Insert any media attachments
     if item.media:
@@ -1998,7 +2000,8 @@ def upsert_item(conn: sqlite3.Connection, item: ItemCreate) -> int:
                 source_origin=media.source_origin,
                 _commit=False,
             )
-        conn.commit()
+        if _commit:
+            conn.commit()
 
     return item_id
 

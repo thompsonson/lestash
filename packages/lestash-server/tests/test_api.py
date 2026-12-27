@@ -4,6 +4,7 @@ import io
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
 from lestash.core.database import get_connection
 
 
@@ -1295,6 +1296,103 @@ class TestVoiceTranscribe:
         assert resp.status_code == 201
         assert resp.json()["parent_id"] is None
         assert client.get(f"/api/items/{resp.json()['item_id']}").json()["parent_id"] is None
+
+    def _keep(self, client, monkeypatch, tmp_path, name="memo.m4a", data=None, **speech):
+        monkeypatch.setattr("lestash_server.routes.voice.Path.home", lambda: tmp_path)
+        with patch("lestash_voice.transcribe.transcribe_file", **speech):
+            return client.post(
+                "/api/voice/transcribe",
+                files={"file": (name, io.BytesIO(b"fake audio"), "audio/m4a")},
+                data={"keep_recording": "true"} | (data or {}),
+            )
+
+    @staticmethod
+    def _voice_rows(test_config):
+        with get_connection(test_config) as conn:
+            items = conn.execute("SELECT COUNT(*) FROM items WHERE source_type = 'voice'")
+            media = conn.execute("SELECT COUNT(*) FROM item_media WHERE media_type = 'audio'")
+            return items.fetchone()[0], media.fetchone()[0]
+
+    def test_kept_recording_plays_and_its_transcript_is_under_it(
+        self, client, monkeypatch, tmp_path
+    ):
+        """The recording is the item, with its audio; the note under it names the model (#506)."""
+        resp = self._keep(client, monkeypatch, tmp_path, return_value=self._speech())
+        assert resp.status_code == 201
+        body = resp.json()
+        recording = client.get(f"/api/items/{body['item_id']}").json()
+        assert recording["title"] == "memo"
+        assert recording["content"] == "(audio recording)"
+        assert recording["parent_id"] is None
+        assert "model" not in recording["metadata"]
+        [audio] = recording["media"]
+        assert (audio["media_type"], audio["available"]) == ("audio", True)
+        served = client.get(audio["serve_url"])
+        assert served.content == b"fake audio"
+        assert served.headers["content-type"] == "audio/mp4"  # not the phone's audio/m4a
+
+        [note] = client.get(f"/api/items?parent_id={body['item_id']}").json()["items"]
+        assert note["id"] == body["transcript_id"]
+        assert note["title"] == "memo (base.en)"
+        assert note["content"] == "A note about the paper."
+        assert note["metadata"]["model"] == "base.en"
+        assert note["metadata"]["language"] == "en"
+
+    def test_kept_recording_under_an_item(self, client, test_config, monkeypatch, tmp_path):
+        """Attached to an item: the recording goes under it, the transcript under that."""
+        parent = self._li1(test_config)
+        resp = self._keep(
+            client,
+            monkeypatch,
+            tmp_path,
+            data={"parent_id": str(parent)},
+            return_value=self._speech(),
+        )
+        body = resp.json()
+        assert body["parent_id"] == parent
+        assert client.get(f"/api/items/{body['item_id']}").json()["parent_id"] == parent
+        note = client.get(f"/api/items/{body['transcript_id']}").json()
+        assert note["parent_id"] == body["item_id"]
+
+    def test_recording_not_kept_is_one_note(self, client, test_config, monkeypatch, tmp_path):
+        resp = self._keep(
+            client,
+            monkeypatch,
+            tmp_path,
+            data={"keep_recording": "false"},
+            return_value=self._speech(),
+        )
+        assert resp.json()["transcript_id"] is None
+        note = client.get(f"/api/items/{resp.json()['item_id']}").json()
+        assert (note["content"], note["media"]) == ("A note about the paper.", [])
+        assert note["metadata"]["model"] == "base.en"
+        assert self._voice_rows(test_config) == (1, 0)
+
+    @pytest.mark.parametrize("why", ["fails", "no speech", "write fails"])
+    def test_kept_recording_saves_all_or_nothing(
+        self, client, test_config, monkeypatch, tmp_path, why
+    ):
+        """A failure leaves no recording without its transcript."""
+        speech = {"return_value": self._speech("" if why == "no speech" else "Words.")}
+        if why == "fails":
+            speech = {"side_effect": RuntimeError("bad audio")}
+        if why == "write fails":
+            monkeypatch.setattr(
+                "lestash.core.database.add_item_media",
+                MagicMock(side_effect=RuntimeError("disk")),
+            )
+            with pytest.raises(RuntimeError):
+                self._keep(client, monkeypatch, tmp_path, **speech)
+        else:
+            resp = self._keep(client, monkeypatch, tmp_path, **speech)
+            assert resp.status_code == (422 if why == "no speech" else 500)
+        assert self._voice_rows(test_config) == (0, 0)
+
+    def test_every_supported_recording_has_a_type(self):
+        from lestash_server.routes.voice import AUDIO_MIME
+        from lestash_voice.source import SUPPORTED_EXTENSIONS
+
+        assert set(AUDIO_MIME) == set(SUPPORTED_EXTENSIONS)
 
 
 class TestTags:
