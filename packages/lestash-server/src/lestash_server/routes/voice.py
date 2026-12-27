@@ -175,8 +175,8 @@ async def transcribe_audio(
     # Save to temp file for transcription
     cache_dir = paths.voice_cache_dir()
     cache_dir.mkdir(parents=True, exist_ok=True)
-    temp_filename = f"voice-{int(time.time())}-{original_filename}"
-    temp_path = cache_dir / temp_filename
+    # Its own name: another recording called the same may be waiting its turn
+    temp_path = cache_dir / f"voice-{uuid.uuid4().hex}{ext}"
     temp_path.write_bytes(data)
 
     blob = None

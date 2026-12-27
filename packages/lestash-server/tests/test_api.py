@@ -2,6 +2,7 @@
 
 import io
 import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1267,6 +1268,28 @@ class TestVoiceTranscribe:
             files={"file": ("huge.mp3", io.BytesIO(big_data), "audio/mpeg")},
         )
         assert resp.status_code == 413
+
+    def test_two_recordings_with_one_name_keep_their_own_files(self, client, monkeypatch):
+        """The second waits while the first finishes and deletes its file (#506)."""
+        monkeypatch.setattr("lestash_server.routes.voice.time.time", lambda: 1_800_000_000)
+        heard = []
+
+        def send(content):
+            return client.post(
+                "/api/voice/transcribe",
+                files={"file": ("memo.m4a", io.BytesIO(content), "audio/mp4")},
+            )
+
+        def transcribe(path, **_kwargs):
+            if not heard:  # the first one: the second is sent, and ends, meanwhile
+                heard.append(None)
+                assert send(b"second").status_code == 201
+            heard.append(Path(path).read_bytes())
+            return self._speech()
+
+        with patch("lestash_voice.transcribe.transcribe_file", side_effect=transcribe):
+            assert send(b"first").status_code == 201
+        assert heard == [None, b"second", b"first"]
 
     @staticmethod
     def _speech(text="A note about the paper."):
