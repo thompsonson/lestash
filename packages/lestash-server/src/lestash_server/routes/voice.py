@@ -11,9 +11,10 @@ from pathlib import Path
 import httpx
 from fastapi import APIRouter, Form, HTTPException, UploadFile
 from lestash.core import paths
+from lestash_voice.models import DEFAULT_MODEL, MODELS
 from lestash_voice.source import SUPPORTED_EXTENSIONS
 
-from lestash_server.models import RefineRequest, RefineResponse, TranscribeResponse
+from lestash_server.models import RefineRequest, RefineResponse, SpeechModels, TranscribeResponse
 
 logger = logging.getLogger(__name__)
 
@@ -112,10 +113,16 @@ async def upload_audio(file: UploadFile):
     return {"path": f"voice/{filename}", "size": len(data)}
 
 
+@router.get("/models", response_model=SpeechModels)
+def speech_models():
+    """The speech models ``/transcribe`` accepts, and the one it uses if none is named."""
+    return SpeechModels(default=DEFAULT_MODEL, models=list(MODELS))
+
+
 @router.post("/transcribe", response_model=TranscribeResponse, status_code=201)
 async def transcribe_audio(
     file: UploadFile,
-    model: str = Form("base.en"),
+    model: str = Form(DEFAULT_MODEL),
     title: str | None = Form(None),
     parent_id: int | None = Form(None),
     keep_recording: bool = Form(False),
@@ -125,6 +132,7 @@ async def transcribe_audio(
     Accepts aac, m4a, mp3, wav, ogg, flac, or webm files (max 50MB). With ``parent_id``
     the note goes under that item (#114). If the item is deleted while the audio is
     transcribed, the note is saved on its own, and the response's ``parent_id`` is None.
+    ``model`` is one of ``GET /models``; any other name is refused before the upload is read.
 
     With ``keep_recording`` the recording is the item, with its audio, and the transcript
     is a note under it that names the model (#506). Both are saved once the transcript is
@@ -147,6 +155,13 @@ async def transcribe_audio(
             f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}",
         )
 
+    # Any other name would be looked for, and downloaded, as someone's model
+    if model not in MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model: {model}. Models: {', '.join(MODELS)}",
+        )
+
     # Read and size-check
     data = await file.read()
     if len(data) > 50 * 1024 * 1024:
@@ -160,8 +175,8 @@ async def transcribe_audio(
     # Save to temp file for transcription
     cache_dir = paths.voice_cache_dir()
     cache_dir.mkdir(parents=True, exist_ok=True)
-    temp_filename = f"voice-{int(time.time())}-{original_filename}"
-    temp_path = cache_dir / temp_filename
+    # Its own name: another recording called the same may be waiting its turn
+    temp_path = cache_dir / f"voice-{uuid.uuid4().hex}{ext}"
     temp_path.write_bytes(data)
 
     blob = None

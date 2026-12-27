@@ -497,6 +497,13 @@ class TranscribeRequest(BaseModel):
     title: str | None = None
 
 
+class SpeechModels(BaseModel):
+    """The speech models a recording can be transcribed with, by name."""
+
+    default: str
+    models: list[str]
+
+
 class TranscribeResponse(BaseModel):
     """Response from audio transcription."""
 
