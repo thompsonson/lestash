@@ -140,6 +140,16 @@ def run(base: str) -> list[str]:
         wait()
         c.check(f"a lost connection is said: {toast()}", "may still be saved" in toast())
 
+        page.route("**/api/items/*", lambda r: r.abort())
+        button.click()
+        wait()
+        answer("Plaque (large-v3-turbo)")
+        wait()
+        c.check(
+            f"a saved note that can't be read is not a failure: {toast()}", "is saved" in toast()
+        )
+        page.unroute("**/api/items/*")
+
         used[:] = MODELS
         page.goto(f"{base}/items/{recording}")
         wait(1200)

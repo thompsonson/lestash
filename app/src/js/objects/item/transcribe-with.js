@@ -73,14 +73,14 @@ async function transcribe(item, added) {
   if (!model || working.has(item.id)) return;
   working.set(item.id, model);
   draw(item.id);
+  let done = null;
   try {
-    const done = await api(`/api/voice/recordings/${item.id}/transcripts`, {
+    done = await api(`/api/voice/recordings/${item.id}/transcripts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model }),
     });
     showToast(`Transcribed: ${done.title}`, 'ok');
-    added(await api(`/api/items/${done.transcript_id}`), item);
   } catch (e) {
     // With no answer from the server, it may still finish and save it
     showToast(/^\d+: /.test(e.message || '')
@@ -89,5 +89,11 @@ async function transcribe(item, added) {
   } finally {
     working.delete(item.id);
     draw(item.id);
+  }
+  if (!done) return;
+  try {
+    added(await api(`/api/items/${done.transcript_id}`), item);
+  } catch {
+    showToast('The transcript is saved. Open the recording again to see it.', 'error');
   }
 }
