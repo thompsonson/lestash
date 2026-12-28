@@ -216,17 +216,40 @@ def check_model(page: Page, checks: Checks, audio: bool) -> None:
     held[-1].abort()
     page.wait_for_timeout(500)
     checks.check(
-        f"  ...a lost connection is not called a failure: {toast()}", "may still" in toast()
+        f"  ...a lost connection is not called a failure: {toast()}",
+        "may still be saved: look in Notes" in toast(),
     )
+
+    share_again(page)
+    page.check("input[name=share-file-mode][value=attach]")
+    page.fill("#share-file-search", "Plaque")
+    page.locator("#share-file-results > *", has_text="Plaque photo").first.click()
+    page.wait_for_function(
+        "document.getElementById('share-file-selected').textContent.includes('Plaque photo')"
+    )
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    held[-1].abort()
+    page.wait_for_timeout(500)
+    checks.check(
+        f"  ...when attaching, it points to the item: {toast()}",
+        "look under the item you picked" in toast(),
+    )
+    page.click("#share-file-cancel")
 
     page.route("**/api/voice/models", lambda route: route.abort())
     share_again(page)
     page.wait_for_function(
         "document.getElementById('share-file-model').textContent.includes('not loaded')"
     )
-    reply.update(status=422, json={"detail": "No speech detected in audio"})
     page.click("#share-file-save")
     page.wait_for_timeout(500)
+    status = page.inner_text("#record-status")
+    checks.check(
+        f"  ...without the list, it says the default is at work: {status}",
+        "with the server's default" in status,
+    )
+    held[-1].abort()
     checks.check("  ...without the list, no model is sent", 'name="model"' not in sent[-1])
 
 
@@ -250,6 +273,10 @@ def run(port: int) -> list[str]:
                 + TAURI_STUB
                 + f"window.__share = {json.dumps(share)}; window.__bytes = {json.dumps(data)};"
             )
+            if modal == "share-file-modal":  # something to attach a recording to
+                item = {"source_type": "image", "source_id": name, "title": "Plaque photo"}
+                item |= {"content": "[Image]", "is_own_content": True}
+                page.request.post(http + "/api/items", data=item)
             page.goto(http + "/")
             with contextlib.suppress(Exception):
                 page.wait_for_selector(f"#{modal}.open", timeout=8000)

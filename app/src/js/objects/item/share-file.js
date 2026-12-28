@@ -56,14 +56,15 @@ async function loadModels(share) {
   }
 }
 
-export const transcribingWith = model => `Transcribing${model ? ` with ${model}` : ''}… A long recording can take minutes.`;
+export const transcribingWith = model => `Transcribing with ${model || "the server's default"}… A long recording can take minutes.`;
 
 // Why a transcription failed. With no answer from the server, it may still finish and
-// save it, so sharing again could save it twice.
-export function transcribeFailure(e) {
+// save it, so sharing again could save it twice. `where` is where it would then be:
+// the Notes tab does not list what is saved under an item.
+export function transcribeFailure(e, where) {
   return /^\d+: /.test(e.message || '')
     ? `Transcription failed: ${errorReason(e)}`
-    : 'Lost the connection. The recording may still be saved: look in Notes before sharing it again.';
+    : `Lost the connection. The recording may still be saved: look ${where} before sharing it again.`;
 }
 
 function draw() {
@@ -128,7 +129,7 @@ async function save() {
       done = res.items_held ? 'Already in LeStash, left where it is' : `Attached ${file.name}`;
     }
   } catch (e) {
-    showToast(audio ? transcribeFailure(e) : `Save failed: ${errorReason(e)}`, 'error');
+    showToast(audio ? transcribeFailure(e, 'under the item you picked') : `Save failed: ${errorReason(e)}`, 'error');
   } finally {
     saving = false;
     draw();

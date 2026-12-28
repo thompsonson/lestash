@@ -2838,7 +2838,7 @@ async function transcribeSharedAudio(file, { keep, model }) {
     }
   } catch (e) {
     addDebugLog('SHARE', 'transcribe', 'ERR', null, String(e));
-    showToast(transcribeFailure(e), 'error');
+    showToast(transcribeFailure(e, 'in Notes'), 'error');
     if (recordStatus) recordStatus.textContent = '';
   } finally {
     if (uploadBtn) { uploadBtn.style.pointerEvents = ''; uploadBtn.style.opacity = ''; uploadBtn.innerText = 'Upload File'; }
