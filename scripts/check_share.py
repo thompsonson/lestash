@@ -161,10 +161,10 @@ def check_keep(page: Page, checks: Checks, audio: bool) -> None:
 MODELS = ["base.en", "base", "small", "large-v3-turbo"]
 
 
-def share_again(page: Page) -> None:
+def share_again(page: Page, name: str = "memo.m4a") -> None:
     page.evaluate(
         "s => { window.__share = s; document.dispatchEvent(new Event('visibilitychange')); }",
-        one("audio/mp4", "memo.m4a"),
+        one("audio/mp4", name),
     )
     page.wait_for_selector("#share-file-modal.open", timeout=8000)
 
@@ -221,6 +221,8 @@ def check_model(page: Page, checks: Checks, audio: bool) -> None:
     )
 
     share_again(page)
+    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
+    select.select_option("small")
     page.check("input[name=share-file-mode][value=attach]")
     page.fill("#share-file-search", "Plaque")
     page.locator("#share-file-results > *", has_text="Plaque photo").first.click()
@@ -229,6 +231,15 @@ def check_model(page: Page, checks: Checks, audio: bool) -> None:
     )
     page.click("#share-file-save")
     page.wait_for_timeout(500)
+    share_again(page, "second.m4a")
+    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
+    page.locator("#share-file-model").evaluate("e => { e.value = 'large-v3-turbo'; }")
+    page.wait_for_timeout(300)
+    hint = page.inner_text("#share-file-hint")
+    checks.check(
+        f"  ...a share that arrives meanwhile leaves the first one's model: {hint}",
+        "with small" in hint,
+    )
     held[-1].abort()
     page.wait_for_timeout(500)
     checks.check(
@@ -236,6 +247,16 @@ def check_model(page: Page, checks: Checks, audio: bool) -> None:
         "look under the item you picked" in toast(),
     )
     page.click("#share-file-cancel")
+
+    share_again(page, "memo.amr")
+    before = len(sent)
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    status = page.inner_text("#record-status")
+    checks.check(
+        f"  ...a format it can't take is not sent, and nothing says it is working: {toast()}",
+        len(sent) == before and "Unsupported" in toast() and not status,
+    )
 
     page.route("**/api/voice/models", lambda route: route.abort())
     share_again(page)

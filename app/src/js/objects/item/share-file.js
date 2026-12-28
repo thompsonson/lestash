@@ -11,6 +11,7 @@ const PREFIX = 'share-file';
 
 let pending = null;  // { file, audio, saveNew, saved }
 let saving = false;
+let working = '';  // what the save in progress says: another share may open meanwhile
 let wired = false;
 
 const $ = id => document.getElementById(id);
@@ -75,8 +76,8 @@ function draw() {
   $('share-file-keep').disabled = saving;
   $('share-file-model').disabled = saving;
   if (pending && pending.audio) {
-    $('share-file-hint').textContent = saving
-      ? transcribingWith($('share-file-model').value)
+    $('share-file-hint').textContent = saving && working
+      ? working
       : 'It is transcribed when you save it.';
   }
   $('share-file-keep-hint').textContent = $('share-file-keep').checked
@@ -114,6 +115,7 @@ async function save() {
     if (model) form.append('model', model);
   }
   saving = true;
+  working = audio ? transcribingWith(model) : '';
   draw();
   let done = null;
   try {

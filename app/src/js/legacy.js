@@ -2835,6 +2835,8 @@ async function transcribeSharedAudio(file, { keep, model }) {
       showToast(`Saved: ${data.title}`, 'ok');
       loadSavedNotes();
       refreshAfterShare();
+    } else if (recordStatus) {
+      recordStatus.textContent = '';  // refused before it was sent
     }
   } catch (e) {
     addDebugLog('SHARE', 'transcribe', 'ERR', null, String(e));
