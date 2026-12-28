@@ -231,13 +231,9 @@ def check_model(page: Page, checks: Checks, audio: bool) -> None:
     )
     page.click("#share-file-save")
     page.wait_for_timeout(500)
-    share_again(page, "second.m4a")
-    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
-    page.locator("#share-file-model").evaluate("e => { e.value = 'large-v3-turbo'; }")
-    page.wait_for_timeout(300)
     hint = page.inner_text("#share-file-hint")
     checks.check(
-        f"  ...a share that arrives meanwhile leaves the first one's model: {hint}",
+        f"  ...when attaching, it names the model: {hint}",
         "with small" in hint,
     )
     held[-1].abort()

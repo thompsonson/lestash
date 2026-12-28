@@ -11,7 +11,6 @@ const PREFIX = 'share-file';
 
 let pending = null;  // { file, audio, saveNew, saved }
 let saving = false;
-let working = '';  // what the save in progress says: another share may open meanwhile
 let wired = false;
 
 const $ = id => document.getElementById(id);
@@ -25,6 +24,8 @@ const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(
 // One share at a time, by design: a newer share replaces the one open, as the text and
 // image share dialogs do, even while that one saves. What a share arriving meanwhile
 // should do is undecided and out of scope for #114; it is #436, under the model gate.
+// Until then the working message can be wrong when two shares overlap: the owner chose
+// to leave that to #436 rather than track each save here (#511).
 export function openShareFile(file, { audio = false, saveNew, saved }) {
   wire();
   pending = { file, audio, saveNew, saved };
@@ -76,8 +77,8 @@ function draw() {
   $('share-file-keep').disabled = saving;
   $('share-file-model').disabled = saving;
   if (pending && pending.audio) {
-    $('share-file-hint').textContent = saving && working
-      ? working
+    $('share-file-hint').textContent = saving
+      ? transcribingWith($('share-file-model').value)
       : 'It is transcribed when you save it.';
   }
   $('share-file-keep-hint').textContent = $('share-file-keep').checked
@@ -115,7 +116,6 @@ async function save() {
     if (model) form.append('model', model);
   }
   saving = true;
-  working = audio ? transcribingWith(model) : '';
   draw();
   let done = null;
   try {
