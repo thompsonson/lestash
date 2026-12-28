@@ -372,19 +372,23 @@ function partsTitle(item) {
 }
 
 // A part saved while its item may no longer be shown: it joins the parts only if it is.
-// The count comes from the server; nothing else on the page is drawn again.
+// The count comes from the server, into the item the page's own actions count from;
+// nothing else on the page is drawn again.
 async function showNewPart(partId, itemId) {
-  const [part, item] = await Promise.all([
+  const [part, fresh] = await Promise.all([
     api(`/api/items/${partId}`), api(`/api/items/${itemId}?include_children=true`),
   ]);
-  cacheItem(item);
   const list = document.getElementById('children-list');
-  if (!list || list.dataset.itemId !== String(itemId)) return;
+  if (!list || list.dataset.itemId !== String(itemId)) { cacheItem(fresh); return; }
+  const item = cacheItem(Object.assign(itemDrawn, fresh));
   addPart(list, part, item);
   document.getElementById('parts-title').textContent = partsTitle(item);
 }
 
+let itemDrawn = null;  // the item object the item page was last drawn from
+
 function renderItemView(item) {
+  itemDrawn = item;
   const container = document.getElementById('item-view-content');
   const emoji = item.metadata && item.metadata.emoji ? item.metadata.emoji + ' ' : '';
 

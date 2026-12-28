@@ -112,6 +112,10 @@ def run(base: str) -> list[str]:
         c.check(f"the parts are counted: {count}", count == "Parts (2)")
         c.check("a note being written is kept", page.input_value("#note-text") == "half a note")
         c.check("the list is ready again", button.is_enabled() and select.input_value() == "base")
+        page.click('[data-action="save-note"]')
+        wait(1200)
+        count = page.inner_text("#parts-title")
+        c.check(f"a note added next is counted too: {count}", count == "Parts (3)")
 
         button.click()
         wait()
@@ -157,7 +161,7 @@ def run(base: str) -> list[str]:
         shown = page.inner_text("#children-list"), page.inner_text("#parts-title")
         c.check(
             f"  ...opened again, it is there and counted: {shown[1]}",
-            "(large-v3-turbo)" in shown[0] and shown[1] == "Parts (4)",
+            "(large-v3-turbo)" in shown[0] and shown[1] == "Parts (5)",
         )
 
         # The page shown when the connection was lost, then a try that works
@@ -173,7 +177,14 @@ def run(base: str) -> list[str]:
         answer("Plaque (after a failure)")
         wait(1200)
         count = page.inner_text("#parts-title")
-        c.check(f"after a failure, the next one is counted: {count}", count == "Parts (5)")
+        c.check(f"after a failure, the next one is counted: {count}", count == "Parts (6)")
+        page.click("text=+ Add")
+        page.click('[data-action="show-note-form"]')
+        page.fill("#note-text", "another note")
+        page.click('[data-action="save-note"]')
+        wait(1200)
+        count = page.inner_text("#parts-title")
+        c.check(f"  ...and so is a note after it: {count}", count == "Parts (7)")
 
         used[:] = MODELS
         page.goto(f"{base}/items/{recording}")
