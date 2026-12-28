@@ -1,6 +1,6 @@
 // A recording, PDF, text or Markdown file shared from another app (#114). It is saved
 // as a new item, as before, or put under an existing item picked here. A recording
-// is transcribed when it is saved; kept, it is an item with its audio, and the
+// is transcribed when it is saved, with the model picked here; kept, it is an item with its audio, and the
 // transcript is a note under it (#506).
 import { api } from '../../api.js';
 import { showToast } from '../../toast.js';
@@ -17,26 +17,56 @@ const $ = id => document.getElementById(id);
 
 const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
-// `saveNew(file, { keep })` saves it as a new item, the way a share did before, keeping
-// a recording's audio if `keep`; `saved()` runs
-// once it is saved under an item.
+// `saveNew(file, { keep, model })` saves it as a new item, the way a share did before,
+// keeping a recording's audio if `keep` and transcribing it with `model` ('' for the
+// server's default); `saved()` runs once it is saved under an item.
 //
 // One share at a time, by design: a newer share replaces the one open, as the text and
 // image share dialogs do, even while that one saves. What a share arriving meanwhile
 // should do is undecided and out of scope for #114; it is #436, under the model gate.
+// Until then the working message can be wrong when two shares overlap: the owner chose
+// to leave that to #436 rather than track each save here (#511).
 export function openShareFile(file, { audio = false, saveNew, saved }) {
   wire();
   pending = { file, audio, saveNew, saved };
   $('share-file-heading').textContent = audio ? 'Save Shared Recording' : 'Save Shared File';
   $('share-file-name').textContent = `${file.name} · ${size(file.size)}`;
-  $('share-file-hint').textContent = audio ? 'It is transcribed when you save it.' : '';
+  $('share-file-hint').textContent = '';  // draw() writes a recording's
   document.querySelector(`input[name="${PREFIX}-mode"][value="new"]`).checked = true;
   $(`${PREFIX}-attach-section`).style.display = 'none';
   attachPickerReset(PREFIX);
   $('share-file-keep-section').style.display = audio ? '' : 'none';
   $('share-file-keep').checked = true;  // a deleted recording can't be got back
+  $('share-file-model-section').style.display = audio ? '' : 'none';
+  if (audio) loadModels(pending);
   draw();
   $('share-file-modal').classList.add('open');
+}
+
+// The server's models by name, always starting on its default: a choice made for one
+// recording is not carried to the next. Until they are here, or if they can't be had,
+// the one choice is that default.
+async function loadModels(share) {
+  const select = $('share-file-model');
+  select.replaceChildren(new Option('Loading models…', ''));
+  try {
+    const { default: usual, models } = await api('/api/voice/models');
+    if (pending !== share) return;
+    select.replaceChildren(...models.map(m => new Option(m, m, m === usual, m === usual)));
+  } catch {
+    if (pending === share) select.replaceChildren(new Option("The server's default (list not loaded)", ''));
+  }
+}
+
+export const transcribingWith = model => `Transcribing with ${model || "the server's default"}… A long recording can take minutes.`;
+
+// Why a transcription failed. With no answer from the server, it may still finish and
+// save it, so sharing again could save it twice. `where` is where it would then be:
+// the Notes tab does not list what is saved under an item.
+export function transcribeFailure(e, where) {
+  return /^\d+: /.test(e.message || '')
+    ? `Transcription failed: ${errorReason(e)}`
+    : `Lost the connection. The recording may still be saved: look ${where} before sharing it again.`;
 }
 
 function draw() {
@@ -45,6 +75,12 @@ function draw() {
   btn.textContent = !saving ? 'Save' : pending && pending.audio ? 'Transcribing…' : 'Saving…';
   $('share-file-cancel').disabled = saving;
   $('share-file-keep').disabled = saving;
+  $('share-file-model').disabled = saving;
+  if (pending && pending.audio) {
+    $('share-file-hint').textContent = saving
+      ? transcribingWith($('share-file-model').value)
+      : 'It is transcribed when you save it.';
+  }
   $('share-file-keep-hint').textContent = $('share-file-keep').checked
     ? 'Play it from its item. The transcript is a note under it.'
     : 'The recording is deleted once it is transcribed.';
@@ -62,9 +98,10 @@ async function save() {
   const mode = document.querySelector(`input[name="${PREFIX}-mode"]:checked`).value;
   const { file, audio, saveNew, saved } = pending;
   const keep = audio && $('share-file-keep').checked;
+  const model = audio ? $('share-file-model').value : '';
   if (mode === 'new') {
     close();
-    saveNew(file, { keep });
+    saveNew(file, { keep, model });
     return;
   }
   const parentId = attachPickerGetId(PREFIX);
@@ -76,6 +113,7 @@ async function save() {
   if (audio) {
     form.append('title', file.name.replace(/\.[^.]+$/, ''));
     form.append('keep_recording', String(keep));
+    if (model) form.append('model', model);
   }
   saving = true;
   draw();
@@ -93,7 +131,7 @@ async function save() {
       done = res.items_held ? 'Already in LeStash, left where it is' : `Attached ${file.name}`;
     }
   } catch (e) {
-    showToast(`${audio ? 'Transcription' : 'Save'} failed: ${errorReason(e)}`, 'error');
+    showToast(audio ? transcribeFailure(e, 'under the item you picked') : `Save failed: ${errorReason(e)}`, 'error');
   } finally {
     saving = false;
     draw();

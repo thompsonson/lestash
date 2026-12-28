@@ -158,6 +158,118 @@ def check_keep(page: Page, checks: Checks, audio: bool) -> None:
         checks.check(f"  ...saved with keep_recording={str(keep).lower()}", part in sent[-1])
 
 
+MODELS = ["base.en", "base", "small", "large-v3-turbo"]
+
+
+def share_again(page: Page, name: str = "memo.m4a") -> None:
+    page.evaluate(
+        "s => { window.__share = s; document.dispatchEvent(new Event('visibilitychange')); }",
+        one("audio/mp4", name),
+    )
+    page.wait_for_selector("#share-file-modal.open", timeout=8000)
+
+
+def check_model(page: Page, checks: Checks, audio: bool) -> None:
+    """The model list: for a recording only, by name, on the default, sent as chosen (#506)."""
+    select = page.locator("#share-file-model")
+    if not audio:
+        checks.check("  ...the model list is not offered", not select.is_visible())
+        return
+    page.unroute("**/api/voice/transcribe")
+    sent: list[str] = []
+    reply: dict = {"status": 422, "json": {"detail": "No speech detected in audio"}}
+    held: list = []
+
+    def transcribed(route):
+        sent.append(route.request.post_data_buffer.decode("utf-8", "replace"))
+        if reply:
+            route.fulfill(**reply)
+        else:
+            held.append(route)
+
+    def toast() -> str:
+        return page.locator("#toasts > *").last.inner_text()
+
+    page.route("**/api/voice/transcribe", transcribed)
+    share_again(page)
+    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
+    checks.check("  ...the model list is offered", select.is_visible())
+    names = select.locator("option").all_text_contents()
+    checks.check(f"  ...it names the server's models: {names}", names == MODELS)
+    checks.check("  ...it starts on the default", select.input_value() == "base.en")
+    select.select_option("large-v3-turbo")
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    part = 'name="model"\r\n\r\nlarge-v3-turbo\r\n'
+    checks.check("  ...the chosen model is sent", part in sent[-1])
+    checks.check(f"  ...a refusal gives its reason: {toast()}", "No speech" in toast())
+
+    share_again(page)
+    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
+    checks.check("  ...opened again, it is on the default again", select.input_value() == "base.en")
+    select.select_option("small")
+    reply.clear()
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    status = page.inner_text("#record-status")
+    checks.check(f"  ...while it works, it names the model: {status}", "with small" in status)
+    held[-1].abort()
+    page.wait_for_timeout(500)
+    checks.check(
+        f"  ...a lost connection is not called a failure: {toast()}",
+        "may still be saved: look in Notes" in toast(),
+    )
+
+    share_again(page)
+    page.wait_for_function("document.querySelectorAll('#share-file-model option').length > 1")
+    select.select_option("small")
+    page.check("input[name=share-file-mode][value=attach]")
+    page.fill("#share-file-search", "Plaque")
+    page.locator("#share-file-results > *", has_text="Plaque photo").first.click()
+    page.wait_for_function(
+        "document.getElementById('share-file-selected').textContent.includes('Plaque photo')"
+    )
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    hint = page.inner_text("#share-file-hint")
+    checks.check(
+        f"  ...when attaching, it names the model: {hint}",
+        "with small" in hint,
+    )
+    held[-1].abort()
+    page.wait_for_timeout(500)
+    checks.check(
+        f"  ...when attaching, it points to the item: {toast()}",
+        "look under the item you picked" in toast(),
+    )
+    page.click("#share-file-cancel")
+
+    share_again(page, "memo.amr")
+    before = len(sent)
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    status = page.inner_text("#record-status")
+    checks.check(
+        f"  ...a format it can't take is not sent, and nothing says it is working: {toast()}",
+        len(sent) == before and "Unsupported" in toast() and not status,
+    )
+
+    page.route("**/api/voice/models", lambda route: route.abort())
+    share_again(page)
+    page.wait_for_function(
+        "document.getElementById('share-file-model').textContent.includes('not loaded')"
+    )
+    page.click("#share-file-save")
+    page.wait_for_timeout(500)
+    status = page.inner_text("#record-status")
+    checks.check(
+        f"  ...without the list, it says the default is at work: {status}",
+        "with the server's default" in status,
+    )
+    held[-1].abort()
+    checks.check("  ...without the list, no model is sent", 'name="model"' not in sent[-1])
+
+
 def run(port: int) -> list[str]:
     checks = Checks()
     http = f"http://127.0.0.1:{port}"
@@ -178,6 +290,10 @@ def run(port: int) -> list[str]:
                 + TAURI_STUB
                 + f"window.__share = {json.dumps(share)}; window.__bytes = {json.dumps(data)};"
             )
+            if modal == "share-file-modal":  # something to attach a recording to
+                item = {"source_type": "image", "source_id": name, "title": "Plaque photo"}
+                item |= {"content": "[Image]", "is_own_content": True}
+                page.request.post(http + "/api/items", data=item)
             page.goto(http + "/")
             with contextlib.suppress(Exception):
                 page.wait_for_selector(f"#{modal}.open", timeout=8000)
@@ -201,6 +317,7 @@ def run(port: int) -> list[str]:
             checks.check("  ...and it is handled once", sorted(again) == sorted(wanted))
             if modal == "share-file-modal":
                 check_keep(page, checks, audio=share["mimeType"].startswith("audio/"))
+                check_model(page, checks, audio=share["mimeType"].startswith("audio/"))
             checks.check(
                 f"  ...with no page errors{'' if not errors else f': {errors}'}", not errors
             )
