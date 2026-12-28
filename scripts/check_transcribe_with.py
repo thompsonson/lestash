@@ -149,6 +149,16 @@ def run(base: str) -> list[str]:
             f"a saved note that can't be read is not a failure: {toast()}", "is saved" in toast()
         )
         page.unroute("**/api/items/*")
+        page.route(f"**/api/items/{recording}", with_audio)
+        page.evaluate(go)
+        wait()
+        page.evaluate(go.replace(f"/items/{plain}", f"/items/{recording}"))
+        wait(1200)
+        shown = page.inner_text("#children-list"), page.inner_text("#parts-title")
+        c.check(
+            f"  ...opened again, it is there and counted: {shown[1]}",
+            "(large-v3-turbo)" in shown[0] and shown[1] == "Parts (4)",
+        )
 
         used[:] = MODELS
         page.goto(f"{base}/items/{recording}")

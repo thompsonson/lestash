@@ -2,6 +2,7 @@
 // from a model picked here, as a note under it. One transcript for each model.
 import { api } from '../../api.js';
 import { showToast } from '../../toast.js';
+import { forgetItem } from '../../router.js';
 import { errorReason } from './add-files.js';
 import { transcribingWith } from './share-file.js';
 
@@ -82,6 +83,7 @@ async function transcribe(item, added) {
     });
     showToast(`Transcribed: ${done.title}`, 'ok');
   } catch (e) {
+    forgetItem(item.id);
     // With no answer from the server, it may still finish and save it
     showToast(/^\d+: /.test(e.message || '')
       ? `Not transcribed: ${errorReason(e)}`
@@ -94,6 +96,7 @@ async function transcribe(item, added) {
   try {
     added(await api(`/api/items/${done.transcript_id}`), item);
   } catch {
+    forgetItem(item.id);
     showToast('The transcript is saved. Open the recording again to see it.', 'error');
   }
 }

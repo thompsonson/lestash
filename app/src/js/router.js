@@ -62,6 +62,11 @@ export function cacheItem(item) {
   return item;
 }
 
+// An item changed in a way this page can't tell: its page fetches it when next opened
+export function forgetItem(id) {
+  items.delete(String(id));
+}
+
 export function cachedItem(id) {
   return items.get(String(id));
 }
