@@ -1161,6 +1161,7 @@ class TestVoiceTranscribe:
         assert body == {
             "default": "base.en",
             "models": ["base.en", "base", "small", "large-v3-turbo"],
+            "used": [],
         }
 
     @pytest.mark.parametrize("name", ["base.en", "base", "small", "large-v3-turbo", None])
@@ -1447,6 +1448,98 @@ class TestVoiceTranscribe:
             resp = self._keep(client, monkeypatch, tmp_path, **speech)
             assert resp.status_code == (422 if why == "no speech" else 500)
         assert self._voice_rows(test_config) == (0, 0)
+
+    def _again(self, client, recording: int, model: str = "small", **speech):
+        speech = speech or {"return_value": self._speech("Un village.")}
+        with patch("lestash_voice.transcribe.transcribe_file", **speech) as transcribe:
+            resp = client.post(
+                f"/api/voice/recordings/{recording}/transcripts", json={"model": model}
+            )
+        return resp, transcribe
+
+    def _kept(self, client, monkeypatch, tmp_path) -> int:
+        resp = self._keep(client, monkeypatch, tmp_path, return_value=self._speech())
+        return resp.json()["item_id"]
+
+    def test_a_kept_recording_gets_a_transcript_from_another_model(
+        self, client, monkeypatch, tmp_path
+    ):
+        """One more note under it, named with its model; the first stays (#506)."""
+        recording = self._kept(client, monkeypatch, tmp_path)
+        client.patch(f"/api/items/{recording}", json={"title": "Plaque"})
+        heard = {}
+
+        def hear(path, model_name):
+            heard.update(audio=Path(path).read_bytes(), model=model_name)
+            return self._speech("Un village.")
+
+        resp, _ = self._again(client, recording, side_effect=hear)
+        assert resp.status_code == 201
+        assert heard == {"audio": b"fake audio", "model": "small"}
+        notes = client.get(f"/api/items?parent_id={recording}").json()["items"]
+        by_model = {n["metadata"]["model"]: n for n in notes}
+        assert set(by_model) == {"base.en", "small"}
+        assert by_model["small"]["id"] == resp.json()["transcript_id"]
+        assert by_model["small"]["title"] == "Plaque (small)"
+        assert by_model["small"]["content"] == "Un village."
+        assert by_model["base.en"]["content"] == "A note about the paper."
+        used = client.get(f"/api/voice/models?recording_id={recording}").json()["used"]
+        assert used == ["base.en", "small"]
+        # The recording is still there to use again
+        [audio] = client.get(f"/api/items/{recording}").json()["media"]
+        assert client.get(audio["serve_url"]).content == b"fake audio"
+
+    def test_one_transcript_for_each_model(self, client, monkeypatch, tmp_path):
+        """A model used already is refused before any work, until its note is moved away."""
+        recording = self._kept(client, monkeypatch, tmp_path)
+        resp, transcribe = self._again(client, recording, "base.en")
+        assert resp.status_code == 409
+        transcribe.assert_not_called()
+        [note] = client.get(f"/api/items?parent_id={recording}").json()["items"]
+        client.patch(f"/api/items/{note['id']}", json={"parent_id": None})
+        assert self._again(client, recording, "base.en")[0].status_code == 201
+        moved = client.get(f"/api/items/{note['id']}").json()
+        assert (moved["parent_id"], moved["content"]) == (None, note["content"])
+
+    @pytest.mark.parametrize(
+        ("why", "status"),
+        [("fails", 500), ("no speech", 422), ("recording deleted", 404), ("made meanwhile", 409)],
+    )
+    def test_a_transcript_that_fails_saves_nothing(
+        self, client, test_config, monkeypatch, tmp_path, why, status
+    ):
+        recording = self._kept(client, monkeypatch, tmp_path)
+        saved = {}
+
+        def hear(*_args, **_kwargs):
+            if why == "fails":
+                raise RuntimeError("bad audio")
+            if why == "recording deleted":
+                with get_connection(test_config) as conn:
+                    conn.execute("DELETE FROM items WHERE id = ?", (recording,))
+                    conn.commit()
+            if why == "made meanwhile":
+                assert self._again(client, recording)[0].status_code == 201
+            saved["rows"] = self._voice_rows(test_config)
+            return self._speech("" if why == "no speech" else "Words.")
+
+        before = self._voice_rows(test_config)
+        resp, _ = self._again(client, recording, side_effect=hear)
+        assert resp.status_code == status
+        assert self._voice_rows(test_config) == saved.get("rows", before)
+
+    def test_only_a_kept_recording_is_transcribed_again(
+        self, client, test_config, monkeypatch, tmp_path
+    ):
+        recording = self._kept(client, monkeypatch, tmp_path)
+        for item, model, status in [
+            (self._li1(test_config), "small", 400),  # no recording
+            (999999, "small", 404),
+            (recording, "someone/else", 400),
+        ]:
+            resp, transcribe = self._again(client, item, model)
+            assert resp.status_code == status
+            transcribe.assert_not_called()
 
     def test_every_supported_recording_has_a_type(self):
         from lestash_server.routes.voice import AUDIO_MIME

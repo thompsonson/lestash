@@ -34,6 +34,7 @@ import {
   renderParts, addPart, clearParts, chatParts, PARTS_QUERY, PARTS_LOAD_FAILED, titleOnce,
   imageTextHtml, GRID_FROM,
 } from './objects/item/page.js';
+import { transcribeWithHtml, wireTranscribeWith } from './objects/item/transcribe-with.js';
 import { selfName, selfReady } from './objects/person/self.js';
 import { setSheet, onSheetClose } from './sheet.js';
 import {
@@ -370,7 +371,24 @@ function partsTitle(item) {
   return `${item.kind === 'post' ? 'Replies' : 'Parts'} (${n})`;
 }
 
+// A part saved while its item may no longer be shown: it joins the parts only if it is.
+// The count comes from the server, into the item the page's own actions count from;
+// nothing else on the page is drawn again.
+async function showNewPart(partId, itemId) {
+  const [part, fresh] = await Promise.all([
+    api(`/api/items/${partId}`), api(`/api/items/${itemId}?include_children=true`),
+  ]);
+  const list = document.getElementById('children-list');
+  if (!list || list.dataset.itemId !== String(itemId)) { cacheItem(fresh); return; }
+  const item = cacheItem(Object.assign(itemDrawn, fresh));
+  addPart(list, part, item);
+  document.getElementById('parts-title').textContent = partsTitle(item);
+}
+
+let itemDrawn = null;  // the item object the item page was last drawn from
+
 function renderItemView(item) {
+  itemDrawn = item;
   const container = document.getElementById('item-view-content');
   const emoji = item.metadata && item.metadata.emoji ? item.metadata.emoji + ' ' : '';
 
@@ -382,6 +400,7 @@ function renderItemView(item) {
   let html = itemHeader(item, reply ? `${emoji}${reply}` : title);
   const player = itemPlayer(item);
   html += player.html;
+  html += transcribeWithHtml(item);
   html += reactionsLine(item);
   if (item.held === false) {
     // A stub: known by its address, with any copies of it you keep below (#322)
@@ -613,6 +632,7 @@ function renderItemView(item) {
     });
   }
   wireTranscript(container);
+  wireTranscribeWith(container, item, showNewPart);
   wireReactions(container, item);
 
   // Wire up image paste + file-input upload on the edit textarea

@@ -502,6 +502,13 @@ class SpeechModels(BaseModel):
 
     default: str
     models: list[str]
+    used: list[str] = []  # those a recording already has a transcript from, if one was named
+
+
+class TranscribeRecordingRequest(BaseModel):
+    """The speech model to transcribe a kept recording with."""
+
+    model: str
 
 
 class TranscribeResponse(BaseModel):
