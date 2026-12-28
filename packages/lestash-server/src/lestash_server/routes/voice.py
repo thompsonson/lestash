@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import os
-import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -106,7 +105,8 @@ async def upload_audio(file: UploadFile):
     cache_dir = paths.voice_cache_dir()
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    filename = f"voice-{int(time.time())}-{file.filename or 'recording.wav'}"
+    original = Path(file.filename or "recording.wav").name or "recording.wav"
+    filename = f"voice-{uuid.uuid4().hex}-{original}"
     filepath = cache_dir / filename
     filepath.write_bytes(data)
 
