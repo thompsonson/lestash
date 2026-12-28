@@ -13,7 +13,7 @@ import {
 import { renderCard } from './objects/item/card.js';
 import { personName } from './objects/item/kinds.js';
 import { openAddFiles } from './objects/item/add-files.js';
-import { openShareFile } from './objects/item/share-file.js';
+import { openShareFile, transcribeFailure, transcribingWith } from './objects/item/share-file.js';
 import { koboSectionHtml, loadKobo } from './objects/item/kobo.js';
 import { relatedSectionHtml, loadRelated } from './objects/item/related.js';
 import { renderCollectionCard } from './objects/collection/card.js';
@@ -2822,14 +2822,14 @@ function refreshAfterShare() {
 }
 
 // A shared recording saved as a new note: transcribed on the Notes tab
-async function transcribeSharedAudio(file, { keep }) {
+async function transcribeSharedAudio(file, { keep, model }) {
   navigate('/notes');
   const uploadBtn = document.getElementById('upload-btn');
   const recordStatus = document.getElementById('record-status');
   if (uploadBtn) { uploadBtn.style.pointerEvents = 'none'; uploadBtn.style.opacity = '0.5'; uploadBtn.innerText = 'Transcribing...'; }
-  if (recordStatus) recordStatus.textContent = `Uploading ${file.name}...`;
+  if (recordStatus) recordStatus.textContent = `${file.name}: ${transcribingWith(model)}`;
   try {
-    const data = await transcribeAudioFile(file, { keep });
+    const data = await transcribeAudioFile(file, { keep, model });
     if (data) {
       if (recordStatus) recordStatus.textContent = `${data.text.split(' ').length} words transcribed`;
       showToast(`Saved: ${data.title}`, 'ok');
@@ -2838,7 +2838,7 @@ async function transcribeSharedAudio(file, { keep }) {
     }
   } catch (e) {
     addDebugLog('SHARE', 'transcribe', 'ERR', null, String(e));
-    showToast('Transcription failed: ' + e.message, 'error');
+    showToast(transcribeFailure(e), 'error');
     if (recordStatus) recordStatus.textContent = '';
   } finally {
     if (uploadBtn) { uploadBtn.style.pointerEvents = ''; uploadBtn.style.opacity = ''; uploadBtn.innerText = 'Upload File'; }
@@ -2883,7 +2883,7 @@ audioFileInput.addEventListener('change', async () => {
   audioFileInput.value = '';
 });
 
-async function transcribeAudioFile(file, { keep = false } = {}) {
+async function transcribeAudioFile(file, { keep = false, model = '' } = {}) {
   const ext = '.' + file.name.split('.').pop().toLowerCase();
   if (!SUPPORTED_AUDIO.has(ext)) {
     showToast(`Unsupported format: ${ext}. Use aac, m4a, mp3, wav, ogg, flac, or webm.`, 'error');
@@ -2898,6 +2898,7 @@ async function transcribeAudioFile(file, { keep = false } = {}) {
   formData.append('file', file);
   formData.append('title', file.name.replace(/\.[^.]+$/, ''));
   formData.append('keep_recording', String(keep));
+  if (model) formData.append('model', model);
   return await api('/api/voice/transcribe', {
     method: 'POST',
     body: formData,
