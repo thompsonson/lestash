@@ -371,16 +371,17 @@ function partsTitle(item) {
   return `${item.kind === 'post' ? 'Replies' : 'Parts'} (${n})`;
 }
 
-// A part saved while its item may no longer be shown: it joins the parts, and their
-// count, only if it is. Nothing else on the page is drawn again.
-function showNewPart(part, item) {
-  const kept = cachedItem(item.id);
-  if (kept) kept.child_count = (kept.child_count || 0) + 1;
+// A part saved while its item may no longer be shown: it joins the parts only if it is.
+// The count comes from the server; nothing else on the page is drawn again.
+async function showNewPart(partId, itemId) {
+  const [part, item] = await Promise.all([
+    api(`/api/items/${partId}`), api(`/api/items/${itemId}?include_children=true`),
+  ]);
+  cacheItem(item);
   const list = document.getElementById('children-list');
-  if (!list || list.dataset.itemId !== String(item.id)) return;
-  addPart(list, part, kept || item);
-  const title = document.getElementById('parts-title');
-  if (title && kept) title.textContent = partsTitle(kept);
+  if (!list || list.dataset.itemId !== String(itemId)) return;
+  addPart(list, part, item);
+  document.getElementById('parts-title').textContent = partsTitle(item);
 }
 
 function renderItemView(item) {

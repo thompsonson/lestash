@@ -25,7 +25,7 @@ export function transcribeWithHtml(item) {
   </div>`;
 }
 
-// `added(note, item)` shows the new transcript among the parts, if the item is still shown
+// `added(noteId, itemId)` shows the new transcript among the parts, if the item is still shown
 export function wireTranscribeWith(container, item, added) {
   const box = container.querySelector('.transcribe-with');
   if (!box) return;
@@ -94,7 +94,7 @@ async function transcribe(item, added) {
   }
   if (!done) return;
   try {
-    added(await api(`/api/items/${done.transcript_id}`), item);
+    await added(done.transcript_id, item.id);
   } catch {
     forgetItem(item.id);
     showToast('The transcript is saved. Open the recording again to see it.', 'error');

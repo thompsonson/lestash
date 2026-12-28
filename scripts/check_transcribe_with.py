@@ -160,6 +160,21 @@ def run(base: str) -> list[str]:
             "(large-v3-turbo)" in shown[0] and shown[1] == "Parts (4)",
         )
 
+        # The page shown when the connection was lost, then a try that works
+        used[:] = MODELS[:1]
+        page.goto(f"{base}/items/{recording}")
+        wait(1200)
+        button.click()
+        wait()
+        held.pop().abort()
+        wait()
+        button.click()
+        wait()
+        answer("Plaque (after a failure)")
+        wait(1200)
+        count = page.inner_text("#parts-title")
+        c.check(f"after a failure, the next one is counted: {count}", count == "Parts (5)")
+
         used[:] = MODELS
         page.goto(f"{base}/items/{recording}")
         wait(1200)
