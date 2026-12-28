@@ -14,7 +14,13 @@ from lestash.core import paths
 from lestash_voice.models import DEFAULT_MODEL, MODELS
 from lestash_voice.source import SUPPORTED_EXTENSIONS
 
-from lestash_server.models import RefineRequest, RefineResponse, SpeechModels, TranscribeResponse
+from lestash_server.models import (
+    RefineRequest,
+    RefineResponse,
+    SpeechModels,
+    TranscribeRecordingRequest,
+    TranscribeResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -114,9 +120,18 @@ async def upload_audio(file: UploadFile):
 
 
 @router.get("/models", response_model=SpeechModels)
-def speech_models():
-    """The speech models ``/transcribe`` accepts, and the one it uses if none is named."""
-    return SpeechModels(default=DEFAULT_MODEL, models=list(MODELS))
+def speech_models(recording_id: int | None = None):
+    """The speech models ``/transcribe`` accepts, and the one it uses if none is named.
+
+    With ``recording_id``, also those that kept recording has a transcript from.
+    """
+    from lestash_server.deps import get_db
+
+    used: list[str] = []
+    if recording_id is not None:
+        with get_db() as conn:
+            used = [m for m in MODELS if m in _models_used(conn, recording_id)]
+    return SpeechModels(default=DEFAULT_MODEL, models=list(MODELS), used=used)
 
 
 @router.post("/transcribe", response_model=TranscribeResponse, status_code=201)
@@ -155,12 +170,7 @@ async def transcribe_audio(
             f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}",
         )
 
-    # Any other name would be looked for, and downloaded, as someone's model
-    if model not in MODELS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown model: {model}. Models: {', '.join(MODELS)}",
-        )
+    _check_model(model)
 
     # Read and size-check
     data = await file.read()
@@ -261,6 +271,108 @@ async def transcribe_audio(
         parent_id=item.parent_id,
         transcript_id=transcript_id,
     )
+
+
+@router.post(
+    "/recordings/{item_id}/transcripts", response_model=TranscribeResponse, status_code=201
+)
+async def transcribe_recording(item_id: int, body: TranscribeRecordingRequest):
+    """Transcribe a kept recording with another model, as one more note under it (#506).
+
+    One transcript for each model: a second is refused with a 409 while the first is
+    under the recording. Nothing is saved if it fails, or if the recording is deleted meanwhile.
+    """
+    from lestash.core.blobs import media_file
+    from lestash.core.database import upsert_item, write_transaction
+    from lestash.models.item import ItemCreate
+    from lestash_voice.transcribe import transcribe_file
+
+    from lestash_server.deps import get_config, get_db
+
+    model = body.model
+    _check_model(model)
+    used = HTTPException(
+        status_code=409, detail=f"This recording already has a transcript from {model}"
+    )
+    with get_db() as conn:
+        if not _item_exists(conn, item_id):
+            raise HTTPException(status_code=404, detail=f"Item {item_id} not found")
+        media = conn.execute(
+            """
+            SELECT m.* FROM item_media m JOIN items i ON i.id = m.item_id
+            WHERE i.id = ? AND i.source_type = 'voice' AND m.media_type = 'audio'
+              AND m.superseded_at IS NULL
+            ORDER BY m.position, m.id LIMIT 1
+            """,
+            (item_id,),
+        ).fetchone()
+        audio = media_file(dict(media), get_config()) if media else None
+        if audio is None:
+            raise HTTPException(status_code=400, detail="This item has no recording kept")
+        if model in _models_used(conn, item_id):
+            raise used
+
+    try:
+        result = await asyncio.to_thread(transcribe_file, str(audio), model_name=model)
+    except Exception as e:
+        logger.exception("Transcription failed for item %s", item_id)
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {e}") from None
+    if not result.text:
+        raise HTTPException(status_code=422, detail="No speech detected in audio")
+
+    # Transcribing takes a while: look again at what there is now
+    with get_db() as conn, write_transaction(conn):
+        recording = conn.execute("SELECT title FROM items WHERE id = ?", (item_id,)).fetchone()
+        if recording is None:
+            raise HTTPException(status_code=404, detail="The recording was deleted meanwhile")
+        if model in _models_used(conn, item_id):
+            raise used
+        title = f"{recording['title'] or 'Recording'} ({model})"
+        transcript = ItemCreate(
+            source_type="voice",
+            # Its own id: an earlier transcript may have been moved to another item
+            source_id=f"voice-transcript-{uuid.uuid4().hex}",
+            title=title,
+            content=result.text,
+            created_at=datetime.now(UTC),
+            is_own_content=True,
+            parent_id=item_id,
+            metadata={"model": model, "language": result.language, "input_type": "transcript"},
+        )
+        transcript_id = upsert_item(conn, transcript, _commit=False)
+
+    return TranscribeResponse(
+        text=result.text,
+        language=result.language,
+        duration_seconds=result.duration_seconds,
+        model=model,
+        item_id=item_id,
+        title=title,
+        parent_id=item_id,
+        transcript_id=transcript_id,
+    )
+
+
+def _check_model(model: str) -> None:
+    """Any other name would be looked for, and downloaded, as someone's model."""
+    if model not in MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model: {model}. Models: {', '.join(MODELS)}",
+        )
+
+
+def _models_used(conn, item_id: int) -> set[str]:
+    """The models the transcripts under a recording name."""
+    rows = conn.execute(
+        """
+        SELECT json_extract(metadata, '$.model') FROM items
+        WHERE parent_id = ? AND source_type = 'voice'
+          AND json_extract(metadata, '$.input_type') = 'transcript'
+        """,
+        (item_id,),
+    )
+    return {row[0] for row in rows}
 
 
 def _item_exists(conn, item_id: int) -> bool:

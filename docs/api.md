@@ -740,7 +740,9 @@ Delete a media attachment. (status 204)
 
 The speech models `POST /api/voice/transcribe` accepts, and the default.
 
-**Response:** `{ "default": "base.en", "models": ["base.en", "base", "small", "large-v3-turbo"] }`
+**Query:** `recording_id` — optional: a kept recording, to list in `used` the models it has a transcript from
+
+**Response:** `{ "default": "base.en", "models": ["base.en", "base", "small", "large-v3-turbo"], "used": [] }`
 
 - `base.en` hears English only: French comes out as English nonsense.
 - The others hear French, English and more, and find the language themselves.
@@ -777,6 +779,20 @@ With `keep_recording`, `item_id` is the recording: a note with the audio, whose 
   "transcript_id": null
 }
 ```
+
+---
+
+### `POST /api/voice/recordings/{item_id}/transcripts`
+
+Transcribe a kept recording with another model. The transcript is one more note under it, named with the model.
+
+**Request:** `{ "model": "small" }`
+**Response:** as for `POST /api/voice/transcribe` (status 201): `item_id` is the recording, `transcript_id` the new note.
+
+- 400: an unknown model, or an item with no recording kept.
+- 404: no such item, or it was deleted meanwhile.
+- 409: the recording already has a transcript from that model under it.
+- 422: no speech was heard. A failure saves nothing.
 
 ---
 
