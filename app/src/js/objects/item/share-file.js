@@ -20,7 +20,7 @@ const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(
 
 // `saveNew(file, { keep, model })` saves it as a new item, the way a share did before,
 // keeping a recording's audio if `keep` and transcribing it with `model` ('' for the
-// server's default); `saved()` runs once it is saved under an item. `heading` names what
+// server's default), and tells whether it was saved; `saved()` runs once it is saved under an item. `heading` names what
 // it is, if not a share. `recorded` is the length of a recording just made here, such as
 // "1:24": nothing else holds it yet, so it can be played first, Cancel says Discard, and
 // only Save or Discard closes the box.
@@ -29,7 +29,8 @@ const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(
 // image share dialogs do, even while that one saves. What a share arriving meanwhile
 // should do is undecided and out of scope for #114; it is #436, under the model gate.
 // Until then the working message can be wrong when two shares overlap: the owner chose
-// to leave that to #436 rather than track each save here (#511).
+// to leave that to #436 rather than track each save here (#511), and likewise a share from
+// another app replacing a recording just made and not yet saved (#521).
 export function openShareFile(file, { audio = false, saveNew, saved, heading, recorded }) {
   wire();
   stopPlaying();
@@ -106,6 +107,7 @@ function stopPlaying() {
 function close() {
   if (saving) return;  // the file is on its way
   $('share-file-modal').classList.remove('open');
+  $('share-file-modal').removeAttribute('data-unsaved');
   attachPickerReset(PREFIX);
   stopPlaying();
   pending = null;
@@ -119,8 +121,11 @@ async function save() {
   const keep = audio && $('share-file-keep').checked;
   const model = audio ? $('share-file-model').value : '';
   if (mode === 'new') {
+    const recorded = !!share.playing;
     close();
-    saveNew(file, { keep, model });
+    // The browser goes on asking before you leave until a recording just made is saved
+    $('share-file-modal').toggleAttribute('data-unsaved', recorded);
+    if (await saveNew(file, { keep, model }) && recorded) $('share-file-modal').removeAttribute('data-unsaved');
     return;
   }
   const parentId = attachPickerGetId(PREFIX);
@@ -169,6 +174,6 @@ function wire() {
   $('share-file-keep').addEventListener('change', draw);
   // Leaving LeStash, or reloading it, would lose a recording just made: the browser asks first
   window.addEventListener('beforeunload', e => {
-    if (document.querySelector('#share-file-modal.open[data-unsaved]')) e.preventDefault();
+    if (document.querySelector('#share-file-modal[data-unsaved]')) e.preventDefault();
   });
 }

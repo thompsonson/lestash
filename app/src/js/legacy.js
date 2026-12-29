@@ -888,10 +888,11 @@ function renderItemView(item) {
           mediaRecorder.ondataavailable = (e) => {
             if (e.data.size > 0) audioChunks.push(e.data);
           };
+          // Shares the Notes page's recorder, so a Stop there must be told it ended. That Stop
+          // loses this recording, as before: this form gets the Notes page's box in #515
           mediaRecorder.addEventListener('stop', recordingEnded);
           mediaRecorder.start(1000);
           isRecording = true;
-          drawNoteButtons();  // the Notes page shares the recorder
           btn.textContent = 'Stop';
           btn.classList.add('recording');
           recordingStartTime = Date.now();
@@ -1877,7 +1878,11 @@ function saveMadeRecording(blob, ms) {
     audio: true,
     heading: 'Save Recording',
     recorded: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`,
-    saveNew: async (f, choices) => { if (!await transcribeAsNote(f, choices)) open(); },
+    saveNew: async (f, choices) => {
+      const kept = await transcribeAsNote(f, choices);
+      if (!kept) open();
+      return kept;
+    },
     saved: refreshAfterShare,
   });
   open();
