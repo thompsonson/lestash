@@ -1782,16 +1782,19 @@ let audioChunks = [];
 let recordedBlob = null;
 let recordingStartTime = null;
 let recordingTimer = null;
+let askingForMic = false;
+let savingNote = false;
 
 function toggleRecording() {
   if (isRecording) stopRecording();
-  else startRecording();
+  // The button can still have the focus behind the box that holds the last one
+  else if (!document.querySelector('.modal-overlay.open')) startRecording();
 }
 
 async function startRecording() {
   const btn = document.getElementById('record-btn');
-  const status = document.getElementById('record-status');
-
+  askingForMic = true;
+  drawNoteButtons();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -1809,15 +1812,20 @@ async function startRecording() {
       saveMadeRecording(new Blob(audioChunks, { type: mediaRecorder.mimeType }), Date.now() - recordingStartTime);
     };
 
+    // However it ends: Stop, the microphone going away, or an item's "+ Add" form taking it
+    mediaRecorder.addEventListener('stop', recordingEnded);
+
     mediaRecorder.start(1000); // collect chunks every second
     isRecording = true;
-    allowUpload(false);
     btn.classList.add('recording');
     btn.textContent = 'Stop';
     recordingStartTime = Date.now();
     updateRecordingTimer();
   } catch (e) {
     showToast('Microphone error (' + e.name + '): ' + e.message, 'error');
+  } finally {
+    askingForMic = false;
+    drawNoteButtons();
   }
 }
 
@@ -1832,24 +1840,30 @@ function updateRecordingTimer() {
 }
 
 function stopRecording() {
+  recordingEnded();
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+}
+
+function recordingEnded() {
   const btn = document.getElementById('record-btn');
   isRecording = false;
   btn.classList.remove('recording');
   btn.textContent = 'Record';
   clearTimeout(recordingTimer);
   document.getElementById('record-status').textContent = '';
-  allowUpload(true);
-
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop();
-  }
+  drawNoteButtons();
 }
 
-function allowUpload(allowed, label = 'Upload File') {
-  const btn = document.getElementById('upload-btn');
-  btn.style.pointerEvents = allowed ? '' : 'none';
-  btn.style.opacity = allowed ? '' : '0.5';
-  btn.innerText = label;
+// One recording at a time on the Notes page: made, or saved as a new note
+function drawNoteButtons() {
+  const busy = askingForMic || savingNote;
+  document.getElementById('record-btn').disabled = busy && !isRecording;  // Stop always works
+  const upload = document.getElementById('upload-btn');
+  upload.style.pointerEvents = busy || isRecording ? 'none' : '';
+  upload.style.opacity = busy || isRecording ? '0.5' : '';
+  upload.innerText = savingNote ? 'Transcribing...' : 'Upload File';
 }
 
 // A recording just made: named by when, and saved from the same box as a shared one (#520).
@@ -2712,10 +2726,9 @@ function refreshAfterShare() {
 // Until then no other can be uploaded or made there, so one is saved at a time.
 async function transcribeAsNote(file, { keep, model }) {
   navigate('/notes');
-  const recordBtn = document.getElementById('record-btn');
   const recordStatus = document.getElementById('record-status');
-  allowUpload(false, 'Transcribing...');
-  recordBtn.disabled = !isRecording;  // one a share arrived during can still be stopped
+  savingNote = true;
+  drawNoteButtons();
   if (recordStatus) recordStatus.textContent = `${file.name}: ${transcribingWith(model)}`;
   try {
     const data = await transcribeAudioFile(file, { keep, model });
@@ -2732,8 +2745,8 @@ async function transcribeAsNote(file, { keep, model }) {
     showToast(transcribeFailure(e, 'in Notes'), 'error');
     if (recordStatus) recordStatus.textContent = '';
   } finally {
-    allowUpload(true);
-    recordBtn.disabled = false;
+    savingNote = false;
+    drawNoteButtons();
   }
   return false;
 }

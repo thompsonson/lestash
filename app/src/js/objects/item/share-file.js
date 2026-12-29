@@ -114,7 +114,8 @@ function close() {
 async function save() {
   if (saving || !pending) return;
   const mode = document.querySelector(`input[name="${PREFIX}-mode"]:checked`).value;
-  const { file, audio, saveNew, saved } = pending;
+  const share = pending;
+  const { file, audio, saveNew, saved } = share;
   const keep = audio && $('share-file-keep').checked;
   const model = audio ? $('share-file-model').value : '';
   if (mode === 'new') {
@@ -155,7 +156,7 @@ async function save() {
     draw();
   }
   if (done === null) return;  // it stays open, to try again or pick another item
-  close();
+  if (pending === share) close();  // else the box now holds another, such as a recording just made
   showToast(done, 'ok');
   if (saved) saved();
 }

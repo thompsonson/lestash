@@ -44,6 +44,16 @@ def run(base: str) -> list[str]:
         browser = p.chromium.launch(args=MIC)
         page: Page = browser.new_page(viewport={"width": 900, "height": 800})
         page.set_default_timeout(8000)
+        page.add_init_script("""
+            window.__recorders = []; window.__slow = 0;
+            window.MediaRecorder = class extends MediaRecorder {
+              constructor(...a) { super(...a); window.__recorders.push(this); }
+            };
+            const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia = async (c) => {
+              await new Promise((r) => setTimeout(r, window.__slow)); return ask(c);
+            };
+        """)
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/api/voice/transcribe", hold)
@@ -162,6 +172,10 @@ def run(base: str) -> list[str]:
         c.check("  ...and the player let go of it", player.get_attribute("src") is None)
 
         make()
+        record.focus()
+        page.keyboard.press("Space")
+        wait(1300)
+        c.check("a key can't start another behind the box", status() == "" and box.is_visible())
         page.click("#share-file-cancel")
         before = len(sent)
         c.check("Discard closes the box and sends nothing", not box.is_visible())
@@ -181,6 +195,50 @@ def run(base: str) -> list[str]:
         answer(parent=plaque)
         c.check(f"  ...and says so: {toast()}", "attached" in toast() and not box.is_visible())
         c.check("  ...sent once", len(sent) == before + 1)
+
+        # A recording made while an uploaded one is still being saved under an item
+        page.set_input_files("#audio-file-input", JOURNAL)
+        listed()
+        page.check("input[name=share-file-mode][value=attach]")
+        page.fill("#share-file-search", "Plaque")
+        page.locator("#share-file-results > *", has_text="Plaque photo").first.click()
+        page.click("#share-file-save")
+        wait()
+        page.go_back()  # closes the box; the save goes on
+        wait()
+        make()
+        answer(parent=plaque)
+        c.check("an earlier save ending doesn't close the box", box.is_visible())
+        c.check("  ...and the recording can then be saved", page.is_enabled("#share-file-save"))
+        page.click("#share-file-cancel")
+
+        # The microphone goes away, or takes a while to be allowed
+        record.dispatch_event("click")
+        wait(1300)
+        page.evaluate("window.__recorders.at(-1).stop()")
+        listed()
+        c.check("a recorder that stops by itself opens the box", box.is_visible())
+        c.check("  ...and nothing is being made", record.inner_text() == "Record")
+        page.click("#share-file-cancel")
+        page.evaluate("window.__slow = 1200")
+        record.dispatch_event("click")
+        wait(300)
+        c.check("while the microphone is asked for, both are off", record.is_disabled())
+        c.check("  ...Upload File too", upload_off())
+        wait(1500)
+        c.check("  ...then it records", "Recording..." in status() and record.is_enabled())
+
+        # An item's "+ Add" form takes over a recording that is still being made
+        page.evaluate("window.__slow = 0")
+        page.evaluate("id => import('/js/router.js').then(m => m.navigate('/items/' + id))", plaque)
+        wait(1200)
+        page.click("text=+ Add")
+        page.click('[data-action="show-note-form"]')
+        page.locator('[data-action="record-note"]').dispatch_event("click")
+        wait()
+        c.check("ended from an item, it is not still being made", not upload_off())
+        held.pop().fulfill(status=422, json={"detail": "No speech detected in audio"})
+        wait()
 
         c.check(f"no page errors{'' if not errors else f': {errors}'}", not errors)
         browser.close()

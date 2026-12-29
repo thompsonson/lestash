@@ -606,6 +606,7 @@ details.image-text .item-view-content { font-size: 0.85rem; }
   transition: all 0.2s;
 }
 .record-btn:hover { background: var(--accent); color: var(--on-accent); }
+.record-btn:disabled { opacity: 0.5; pointer-events: none; }
 .record-btn.recording {
   background: var(--error); border-color: var(--error); color: #fff;
   animation: pulse 1.5s infinite;
