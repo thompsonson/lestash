@@ -84,6 +84,12 @@ function openDialogs() {
   return document.querySelectorAll('.modal-overlay.open');
 }
 
+// One marked data-unsaved holds what can't be got back, such as a recording just made
+// (#520): only its own buttons close it
+function closeDialogs() {
+  openDialogs().forEach((m) => { if (!('unsaved' in m.dataset)) m.classList.remove('open'); });
+}
+
 // Remember where the page was scrolled, so Back returns to the same place
 function saveScroll() {
   const state = { ...(history.state || {}), scrollY: main()?.scrollTop || 0 };
@@ -188,7 +194,7 @@ export async function render({ restoring = false, again = false } = {}) {
   }
   // Leaving a page closes its dialogs; drawing the same page again keeps them
   if (drawnPath !== null && drawnPath !== url.pathname) {
-    openDialogs().forEach((m) => m.classList.remove('open'));
+    closeDialogs();
   }
   drawnPath = url.pathname;
   const scrollY = (history.state && history.state.scrollY) || 0;
@@ -256,7 +262,7 @@ function onPop() {
     return render();
   }
   if (openDialogs().length > 0 && current) {
-    openDialogs().forEach((m) => m.classList.remove('open'));
+    closeDialogs();
     const from = (current.state && current.state.depth) || 0;
     // Forward only closes the dialog and steps back to the page; Back puts it back
     if (depth() > from) history.back();

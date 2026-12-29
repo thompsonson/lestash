@@ -1,4 +1,5 @@
-// A recording, PDF, text or Markdown file shared from another app (#114). It is saved
+// A recording, PDF, text or Markdown file shared from another app (#114), or a recording
+// uploaded or made on the Notes page (#520). It is saved
 // as a new item, as before, or put under an existing item picked here. A recording
 // is transcribed when it is saved, with the model picked here; kept, it is an item with its audio, and the
 // transcript is a note under it (#506).
@@ -9,7 +10,7 @@ import { attachPickerGetId, attachPickerReset } from './picker.js';
 
 const PREFIX = 'share-file';
 
-let pending = null;  // { file, audio, saveNew, saved }
+let pending = null;  // { file, audio, saveNew, saved, playing }
 let saving = false;
 let wired = false;
 
@@ -19,18 +20,27 @@ const size = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(
 
 // `saveNew(file, { keep, model })` saves it as a new item, the way a share did before,
 // keeping a recording's audio if `keep` and transcribing it with `model` ('' for the
-// server's default); `saved()` runs once it is saved under an item.
+// server's default), and tells whether it was saved; `saved()` runs once it is saved under an item. `heading` names what
+// it is, if not a share. `recorded` is the length of a recording just made here, such as
+// "1:24": nothing else holds it yet, so it can be played first, Cancel says Discard, and
+// only Save or Discard closes the box.
 //
 // One share at a time, by design: a newer share replaces the one open, as the text and
 // image share dialogs do, even while that one saves. What a share arriving meanwhile
 // should do is undecided and out of scope for #114; it is #436, under the model gate.
 // Until then the working message can be wrong when two shares overlap: the owner chose
-// to leave that to #436 rather than track each save here (#511).
-export function openShareFile(file, { audio = false, saveNew, saved }) {
+// to leave that to #436 rather than track each save here (#511), and likewise a share from
+// another app replacing a recording just made and not yet saved (#521).
+export function openShareFile(file, { audio = false, saveNew, saved, heading, recorded }) {
   wire();
-  pending = { file, audio, saveNew, saved };
-  $('share-file-heading').textContent = audio ? 'Save Shared Recording' : 'Save Shared File';
-  $('share-file-name').textContent = `${file.name} · ${size(file.size)}`;
+  stopPlaying();
+  pending = { file, audio, saveNew, saved, playing: recorded ? URL.createObjectURL(file) : null };
+  $('share-file-heading').textContent = heading || (audio ? 'Save Shared Recording' : 'Save Shared File');
+  $('share-file-name').textContent = recorded ? `Recorded ${recorded}` : `${file.name} · ${size(file.size)}`;
+  $('share-file-modal').toggleAttribute('data-unsaved', !!recorded);  // Back doesn't close it
+  $('share-file-player').hidden = !recorded;
+  if (recorded) $('share-file-player').src = pending.playing;
+  $('share-file-cancel').textContent = recorded ? 'Discard' : 'Cancel';
   $('share-file-hint').textContent = '';  // draw() writes a recording's
   document.querySelector(`input[name="${PREFIX}-mode"][value="new"]`).checked = true;
   $(`${PREFIX}-attach-section`).style.display = 'none';
@@ -61,12 +71,12 @@ async function loadModels(share) {
 export const transcribingWith = model => `Transcribing with ${model || "the server's default"}… A long recording can take minutes.`;
 
 // Why a transcription failed. With no answer from the server, it may still finish and
-// save it, so sharing again could save it twice. `where` is where it would then be:
+// save it, so trying again could save it twice. `where` is where it would then be:
 // the Notes tab does not list what is saved under an item.
 export function transcribeFailure(e, where) {
   return /^\d+: /.test(e.message || '')
     ? `Transcription failed: ${errorReason(e)}`
-    : `Lost the connection. The recording may still be saved: look ${where} before sharing it again.`;
+    : `Lost the connection. The recording may still be saved: look ${where} before trying again.`;
 }
 
 function draw() {
@@ -86,22 +96,36 @@ function draw() {
     : 'The recording is deleted once it is transcribed.';
 }
 
+// The player keeps the audio it was given until it is told to let go
+function stopPlaying() {
+  if (!pending || !pending.playing) return;
+  $('share-file-player').removeAttribute('src');
+  $('share-file-player').load();
+  URL.revokeObjectURL(pending.playing);
+}
+
 function close() {
   if (saving) return;  // the file is on its way
   $('share-file-modal').classList.remove('open');
+  $('share-file-modal').removeAttribute('data-unsaved');
   attachPickerReset(PREFIX);
+  stopPlaying();
   pending = null;
 }
 
 async function save() {
   if (saving || !pending) return;
   const mode = document.querySelector(`input[name="${PREFIX}-mode"]:checked`).value;
-  const { file, audio, saveNew, saved } = pending;
+  const share = pending;
+  const { file, audio, saveNew, saved } = share;
   const keep = audio && $('share-file-keep').checked;
   const model = audio ? $('share-file-model').value : '';
   if (mode === 'new') {
+    const recorded = !!share.playing;
     close();
-    saveNew(file, { keep, model });
+    // The browser goes on asking before you leave until a recording just made is saved
+    $('share-file-modal').toggleAttribute('data-unsaved', recorded);
+    if (await saveNew(file, { keep, model }) && recorded) $('share-file-modal').removeAttribute('data-unsaved');
     return;
   }
   const parentId = attachPickerGetId(PREFIX);
@@ -137,7 +161,7 @@ async function save() {
     draw();
   }
   if (done === null) return;  // it stays open, to try again or pick another item
-  close();
+  if (pending === share) close();  // else the box now holds another, such as a recording just made
   showToast(done, 'ok');
   if (saved) saved();
 }
@@ -148,4 +172,8 @@ function wire() {
   $('share-file-cancel').addEventListener('click', close);
   $('share-file-save').addEventListener('click', save);
   $('share-file-keep').addEventListener('change', draw);
+  // Leaving LeStash, or reloading it, would lose a recording just made: the browser asks first
+  window.addEventListener('beforeunload', e => {
+    if (document.querySelector('#share-file-modal[data-unsaved]')) e.preventDefault();
+  });
 }

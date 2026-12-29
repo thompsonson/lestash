@@ -88,20 +88,6 @@
         <input type="file" id="audio-file-input" accept=".aac,.m4a,.mp3,.wav,.ogg,.flac,.webm,audio/*" style="display:none">
         <span class="record-status" id="record-status"></span>
       </div>
-      <div id="note-editor" style="display:none">
-        <audio id="audio-playback" controls style="display:none;width:100%;margin-bottom:0.75rem"></audio>
-        <button class="sync-btn" id="transcribe-btn" style="display:none;margin-bottom:0.75rem" onclick="transcribeRecordedAudio()">Transcribe</button>
-        <label style="font-size:0.8rem;color:var(--muted);display:block;margin-bottom:0.25rem">Title</label>
-        <input type="text" id="note-title" class="note-textarea" style="min-height:auto;padding:0.5rem 0.75rem;margin-bottom:0.75rem" placeholder="Note title...">
-        <label style="font-size:0.8rem;color:var(--muted);display:block;margin-bottom:0.25rem">Original Transcript</label>
-        <div class="transcript-box" id="original-transcript"></div>
-        <label style="font-size:0.8rem;color:var(--muted);display:block;margin:0.75rem 0 0.25rem">Edited Note</label>
-        <textarea class="note-textarea" id="edited-note" placeholder="Edit your note here..."></textarea>
-        <div class="note-actions">
-          <button class="sync-btn" onclick="openProcessDialog(null)" id="refine-btn">Process with AI</button>
-          <button class="btn-save" onclick="saveVoiceNote()">Save</button>
-        </div>
-      </div>
       <h3 style="margin-top:1.5rem;font-size:0.85rem;color:var(--muted)">Saved Notes</h3>
       <div class="item-list" id="notes-list"></div>
     </div>
@@ -435,11 +421,13 @@
     </div>
   </div>
 
-  <!-- A shared recording, PDF, text or Markdown file: a new item, or under one (#114) -->
+  <!-- A shared recording, PDF, text or Markdown file, or a recording uploaded or made on
+       the Notes page (#520): a new item, or under one (#114) -->
   <div class="modal-overlay" id="share-file-modal">
     <div class="modal" style="max-width:500px">
       <h2 id="share-file-heading">Save Shared File</h2>
       <div id="share-file-name" style="font-size:0.85rem;margin-bottom:0.25rem;overflow-wrap:anywhere"></div>
+      <audio id="share-file-player" controls hidden style="width:100%;margin-bottom:0.5rem"></audio>
       <div id="share-file-hint" style="font-size:0.75rem;color:var(--muted);margin-bottom:0.75rem"></div>
       <div style="margin-bottom:0.75rem">
         <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;margin-bottom:0.25rem">

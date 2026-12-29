@@ -888,6 +888,9 @@ function renderItemView(item) {
           mediaRecorder.ondataavailable = (e) => {
             if (e.data.size > 0) audioChunks.push(e.data);
           };
+          // Shares the Notes page's recorder, so a Stop there must be told it ended. That Stop
+          // loses this recording, as before: this form gets the Notes page's box in #515
+          mediaRecorder.addEventListener('stop', recordingEnded);
           mediaRecorder.start(1000);
           isRecording = true;
           btn.textContent = 'Stop';
@@ -1782,19 +1785,18 @@ let audioChunks = [];
 let recordedBlob = null;
 let recordingStartTime = null;
 let recordingTimer = null;
-let currentTranscript = '';
-let refineResult = null;
-let lastTranscribedItemId = null;
+let askingForMic = false;
+let savingNote = false;
 
 function toggleRecording() {
   if (isRecording) stopRecording();
-  else startRecording();
+  // The button can still have the focus behind the box that holds the last one
+  else if (!document.querySelector('.modal-overlay.open')) startRecording();
 }
 
 async function startRecording() {
-  const btn = document.getElementById('record-btn');
-  const status = document.getElementById('record-status');
-
+  askingForMic = true;
+  drawNoteButtons();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -1802,8 +1804,6 @@ async function startRecording() {
       : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
     mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     audioChunks = [];
-    recordedBlob = null;
-    lastTranscribedItemId = null;
 
     mediaRecorder.ondataavailable = (e) => {
       if (e.data.size > 0) audioChunks.push(e.data);
@@ -1811,18 +1811,21 @@ async function startRecording() {
 
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      recordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
-      showPostRecordingUI();
+      saveMadeRecording(new Blob(audioChunks, { type: mediaRecorder.mimeType }), Date.now() - recordingStartTime);
     };
+
+    // However it ends: Stop, the microphone going away, or an item's "+ Add" form taking it
+    mediaRecorder.addEventListener('stop', recordingEnded);
 
     mediaRecorder.start(1000); // collect chunks every second
     isRecording = true;
-    btn.classList.add('recording');
-    btn.textContent = 'Stop';
     recordingStartTime = Date.now();
     updateRecordingTimer();
   } catch (e) {
     showToast('Microphone error (' + e.name + '): ' + e.message, 'error');
+  } finally {
+    askingForMic = false;
+    drawNoteButtons();
   }
 }
 
@@ -1836,51 +1839,60 @@ function updateRecordingTimer() {
   recordingTimer = setTimeout(updateRecordingTimer, 1000);
 }
 
+// The recorder's stop event does the rest, so a second press before it changes nothing
 function stopRecording() {
-  const btn = document.getElementById('record-btn');
-  isRecording = false;
-  btn.classList.remove('recording');
-  btn.textContent = 'Record';
-  clearTimeout(recordingTimer);
-
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop();
   }
 }
 
-function showPostRecordingUI() {
-  const status = document.getElementById('record-status');
-  const editor = document.getElementById('note-editor');
-  const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
-  const mins = Math.floor(elapsed / 60);
-  const secs = elapsed % 60;
-  status.textContent = `Recorded ${mins}:${String(secs).padStart(2, '0')}`;
+function recordingEnded() {
+  isRecording = false;
+  clearTimeout(recordingTimer);
+  document.getElementById('record-status').textContent = '';
+  drawNoteButtons();
+}
 
-  // Show audio playback
-  const playback = document.getElementById('audio-playback');
-  if (playback) {
-    const url = URL.createObjectURL(recordedBlob);
-    playback.src = url;
-    playback.style.display = 'block';
-  }
+// One recording at a time on the Notes page: made, or saved as a new note
+function drawNoteButtons() {
+  const busy = askingForMic || savingNote;
+  const record = document.getElementById('record-btn');
+  record.disabled = busy && !isRecording;  // Stop always works
+  record.classList.toggle('recording', isRecording);
+  record.textContent = isRecording ? 'Stop' : 'Record';
+  const upload = document.getElementById('upload-btn');
+  upload.style.pointerEvents = busy || isRecording ? 'none' : '';
+  upload.style.opacity = busy || isRecording ? '0.5' : '';
+  upload.innerText = savingNote ? 'Transcribing...' : 'Upload File';
+}
 
-  // Show transcribe button, hide transcript fields until transcribed
-  const transcribeBtn = document.getElementById('transcribe-btn');
-  if (transcribeBtn) transcribeBtn.style.display = '';
-  document.getElementById('note-title').value = '';
-  document.getElementById('original-transcript').textContent = '';
-  document.getElementById('edited-note').value = '';
-  editor.style.display = '';
-  currentTranscript = '';
-  refineResult = null;
+// A recording just made: named by when, and saved from the same box as a shared one (#520).
+// Nothing else holds it, so if it isn't saved the box opens again with it.
+function saveMadeRecording(blob, ms) {
+  const type = blob.type;
+  const ext = type.includes('webm') ? 'webm' : type.includes('mp4') ? 'm4a' : 'ogg';  // Safari makes MP4
+  const when = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const file = new File([blob], `Recording ${when}.${ext}`, { type });
+  const secs = Math.floor(ms / 1000);
+  const open = () => openShareFile(file, {
+    audio: true,
+    heading: 'Save Recording',
+    recorded: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`,
+    saveNew: async (f, choices) => {
+      const kept = await transcribeAsNote(f, choices);
+      if (!kept) open();
+      return kept;
+    },
+    saved: refreshAfterShare,
+  });
+  open();
 }
 
 // Listen for Tauri STT events (Phase 3)
 if (IS_TAURI && typeof tauriListen === 'function') {
   tauriListen('stt-transcription', (event) => {
-    currentTranscript = event.payload;
     const status = document.getElementById('record-status');
-    status.textContent = `${currentTranscript.split(' ').length} words`;
+    status.textContent = `${event.payload.split(' ').length} words`;
   });
 }
 
@@ -1927,122 +1939,6 @@ async function startModelDownload() {
 }
 
 
-
-async function transcribeRecordedAudio() {
-  if (!recordedBlob) { showToast('No recording to transcribe', 'error'); return; }
-  const btn = document.getElementById('transcribe-btn');
-  const status = document.getElementById('record-status');
-  btn.disabled = true;
-  btn.textContent = 'Transcribing...';
-  status.textContent = 'Uploading audio...';
-
-  const ext = recordedBlob.type.includes('webm') ? 'webm' : 'ogg';
-  const file = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
-  try {
-    const data = await transcribeAudioFile(file);
-    if (data) {
-      lastTranscribedItemId = data.item_id;
-      currentTranscript = data.text;
-      document.getElementById('note-title').value = data.title || '';
-      document.getElementById('original-transcript').textContent = data.text;
-      document.getElementById('edited-note').value = data.text;
-      status.textContent = `${data.text.split(' ').length} words transcribed`;
-      btn.style.display = 'none';
-    }
-  } catch (e) {
-    showToast('Transcription failed: ' + e.message, 'error');
-    status.textContent = 'Transcription failed — you can still save the audio';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Transcribe';
-  }
-}
-
-async function saveVoiceNote() {
-  const original = document.getElementById('original-transcript').textContent;
-  const edited = document.getElementById('edited-note').value.trim();
-  const title = document.getElementById('note-title').value.trim() || null;
-
-  // Allow saving audio-only (no transcript) if we have a recording
-  if (!original && !edited && !recordedBlob) {
-    showToast('Nothing to save', 'error'); return;
-  }
-
-  const content = edited || original || '(audio recording)';
-  const metadata = {};
-  if (original) metadata.original_transcript = original;
-  if (edited && edited !== original) metadata.edited_text = edited;
-  if (refineResult) {
-    metadata.edit_prompt = refineResult.prompt_used;
-    metadata.edit_model = refineResult.model_used;
-  }
-  metadata.input_type = recordedBlob ? 'recording' : 'file';
-
-  try {
-    let itemId = lastTranscribedItemId;
-
-    if (itemId) {
-      // Server already created the item via transcribe — PATCH if edited
-      if ((edited && edited !== original) || title) {
-        await api(`/api/items/${itemId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...(edited && edited !== original ? { content: edited } : {}),
-            ...(title ? { title } : {}),
-          }),
-        });
-      }
-    } else {
-      // No transcription — create new item
-      const item = await api('/api/items', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source_type: 'voice',
-          source_id: 'voice-' + Date.now(),
-          title,
-          content,
-          is_own_content: true,
-          metadata,
-        }),
-      });
-      itemId = item.id;
-    }
-
-    // Attach raw audio as media
-    if (recordedBlob && itemId) {
-      const ext = recordedBlob.type.includes('webm') ? 'webm' : 'ogg';
-      const audioFile = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
-      const formData = new FormData();
-      formData.append('file', audioFile);
-      await api(`/api/items/${itemId}/media`, { method: 'POST', body: formData });
-    }
-
-    showToast('Voice note saved', 'ok');
-    resetVoiceEditor();
-    loadSavedNotes();
-  } catch (e) {
-    showToast('Save failed: ' + e.message, 'error');
-  }
-}
-
-function resetVoiceEditor() {
-  document.getElementById('note-editor').style.display = 'none';
-  document.getElementById('note-title').value = '';
-  document.getElementById('original-transcript').textContent = '';
-  document.getElementById('edited-note').value = '';
-  document.getElementById('record-status').textContent = '';
-  const playback = document.getElementById('audio-playback');
-  if (playback) { playback.src = ''; playback.style.display = 'none'; }
-  const transcribeBtn = document.getElementById('transcribe-btn');
-  if (transcribeBtn) transcribeBtn.style.display = 'none';
-  currentTranscript = '';
-  refineResult = null;
-  recordedBlob = null;
-  lastTranscribedItemId = null;
-}
-
 async function loadSavedNotes() {
   const list = document.getElementById('notes-list');
   list.innerHTML = renderSkeletons(3);
@@ -2066,15 +1962,8 @@ const DEFAULT_PROCESS_PROMPT = 'Clean up this voice note transcript. Fix grammar
 
 function openProcessDialog(itemId) {
   processItemId = itemId;
-  // Show preview text from editor (null) or from the card's content
-  let previewText = '';
-  if (itemId === null) {
-    previewText = document.getElementById('original-transcript').textContent ||
-                  document.getElementById('edited-note').value;
-  } else {
-    const card = document.querySelector(`.item-detail-content`);
-    previewText = card ? card.textContent : '(loading...)';
-  }
+  const card = document.querySelector(`.item-detail-content`);
+  const previewText = card ? card.textContent : '(loading...)';
   document.getElementById('process-text-preview').textContent = previewText;
   document.getElementById('process-system-prompt').value = settings.llmPrompt || DEFAULT_PROCESS_PROMPT;
   document.getElementById('process-user-prompt').value = '';
@@ -2104,14 +1993,12 @@ async function runProcessDialog() {
     const prompt = userPrompt
       ? systemPrompt + '\n\nAdditional instructions: ' + userPrompt
       : systemPrompt;
-    const data = await api('/api/voice/refine', {
+    // Nothing shows the result yet: what this button is for is #508
+    await api('/api/voice/refine', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, prompt, model }),
     });
-    refineResult = data;
-    // Update the editor with refined text
-    document.getElementById('edited-note').value = data.refined_text;
     showToast('Text refined', 'ok');
     closeProcessDialog();
   } catch (e) {
@@ -2802,7 +2689,7 @@ async function handlePendingShare() {
     if (type.startsWith('audio/') && files.length) {
       const file = await readSharedFile(files[0]);
       addDebugLog('SHARE', 'read_share', 'OK', null, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
-      openShareFile(file, { audio: true, saveNew: transcribeSharedAudio, saved: refreshAfterShare });
+      openShareFile(file, { audio: true, saveNew: transcribeAsNote, saved: refreshAfterShare });
     } else if (type.startsWith('image/') && files.length > 1) {
       const settled = await Promise.allSettled(files.map(readSharedFile));
       const read = [];
@@ -2831,8 +2718,6 @@ async function handlePendingShare() {
   } catch (e) {
     addDebugLog('SHARE', 'handlePendingShare', 'ERR', null, String(e));
     showToast('Share failed: ' + e, 'error');
-    const btn = document.getElementById('upload-btn');
-    if (btn) { btn.style.pointerEvents = ''; btn.style.opacity = ''; btn.innerText = 'Upload File'; }
   }
 }
 
@@ -2841,12 +2726,13 @@ function refreshAfterShare() {
   loadRecent();
 }
 
-// A shared recording saved as a new note: transcribed on the Notes tab
-async function transcribeSharedAudio(file, { keep, model }) {
+// A recording saved as a new note: transcribed on the Notes tab. True once it is saved.
+// Until then no other can be uploaded or made there, so one is saved at a time.
+async function transcribeAsNote(file, { keep, model }) {
   navigate('/notes');
-  const uploadBtn = document.getElementById('upload-btn');
   const recordStatus = document.getElementById('record-status');
-  if (uploadBtn) { uploadBtn.style.pointerEvents = 'none'; uploadBtn.style.opacity = '0.5'; uploadBtn.innerText = 'Transcribing...'; }
+  savingNote = true;
+  drawNoteButtons();
   if (recordStatus) recordStatus.textContent = `${file.name}: ${transcribingWith(model)}`;
   try {
     const data = await transcribeAudioFile(file, { keep, model });
@@ -2855,16 +2741,18 @@ async function transcribeSharedAudio(file, { keep, model }) {
       showToast(`Saved: ${data.title}`, 'ok');
       loadSavedNotes();
       refreshAfterShare();
-    } else if (recordStatus) {
-      recordStatus.textContent = '';  // refused before it was sent
+      return true;
     }
+    if (recordStatus) recordStatus.textContent = '';  // refused before it was sent
   } catch (e) {
     addDebugLog('SHARE', 'transcribe', 'ERR', null, String(e));
     showToast(transcribeFailure(e, 'in Notes'), 'error');
     if (recordStatus) recordStatus.textContent = '';
   } finally {
-    if (uploadBtn) { uploadBtn.style.pointerEvents = ''; uploadBtn.style.opacity = ''; uploadBtn.innerText = 'Upload File'; }
+    savingNote = false;
+    drawNoteButtons();
   }
+  return false;
 }
 
 if (IS_TAURI && tauriInvoke) {
@@ -2878,31 +2766,10 @@ if (IS_TAURI && tauriInvoke) {
 const SUPPORTED_AUDIO = new Set(['.aac', '.m4a', '.mp3', '.wav', '.ogg', '.flac', '.webm']);
 const audioFileInput = document.getElementById('audio-file-input');
 
-audioFileInput.addEventListener('change', async () => {
-  if (audioFileInput.files.length) {
-    const btn = document.getElementById('upload-btn');
-    const status = document.getElementById('record-status');
-    btn.style.pointerEvents = 'none';
-    btn.style.opacity = '0.5';
-    btn.innerText = 'Transcribing...';
-    status.textContent = `Uploading ${audioFileInput.files[0].name}...`;
-    try {
-      const data = await transcribeAudioFile(audioFileInput.files[0]);
-      if (data) {
-        status.textContent = `${data.text.split(' ').length} words transcribed`;
-        showToast(`Saved: ${data.title}`, 'ok');
-        loadSavedNotes();
-      }
-    } catch (e) {
-      showToast('Transcription failed: ' + e.message, 'error');
-      status.textContent = '';
-    } finally {
-      btn.style.pointerEvents = '';
-      btn.style.opacity = '';
-      btn.innerText = 'Upload File';
-    }
-  }
+audioFileInput.addEventListener('change', () => {
+  const file = audioFileInput.files[0];
   audioFileInput.value = '';
+  if (file) openShareFile(file, { audio: true, heading: 'Save Recording', saveNew: transcribeAsNote, saved: refreshAfterShare });
 });
 
 async function transcribeAudioFile(file, { keep = false, model = '' } = {}) {
@@ -3556,7 +3423,7 @@ Object.assign(window, {
   openLinkedInCompose, openMicroblogCompose, openNewCollectionDialog,
   openProcessDialog, reconnect, runProcessDialog, saveCaptureItem, saveHtmlImport,
   saveImageCapture, saveLink, saveMultiImageCapture, saveNewCollection, saveSettingsForm,
-  saveVoiceNote, startAudibleAuth, startGoogleAuth, startLinkedInAuth, submitLinkedInPost,
-  submitMicroblogPublish, toggleAttachMode, toggleRecording, transcribeRecordedAudio,
+  startAudibleAuth, startGoogleAuth, startLinkedInAuth, submitLinkedInPost,
+  submitMicroblogPublish, toggleAttachMode, toggleRecording,
   triggerSync,
 });
