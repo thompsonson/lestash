@@ -1,6 +1,7 @@
-"""Check that a recording uploaded or made on the Notes page is saved as you choose (#520).
+"""Check that a recording uploaded or made on the Notes page, or made from an item's
+"+ Add" form, is saved as you choose (#520, #515).
 
-Both open the box a shared recording does: "Transcribe with" and "Keep recording". A
+All open the box a shared recording does: "Transcribe with" and "Keep recording". A
 recording just made is held by nothing else, so it must outlast a failure and Back.
 The browser's pretend microphone is recorded; the server's transcription is a stub.
 
@@ -228,25 +229,98 @@ def run(base: str) -> list[str]:
         wait(1500)
         c.check("  ...then it records", "Recording..." in status() and record.is_enabled())
 
-        # An item's "+ Add" form takes over a recording that is still being made
+        # Leaving the Notes page: an item's "+ Add" form can stop it, and it is still a new note
         page.evaluate("window.__slow = 0")
-        page.evaluate("id => import('/js/router.js').then(m => m.navigate('/items/' + id))", plaque)
-        wait(1200)
-        page.click("text=+ Add")
-        page.click('[data-action="show-note-form"]')
-        page.locator('[data-action="record-note"]').dispatch_event("click")
-        wait()
+        mic = page.locator('[data-action="record-note"]')
+        note = page.locator("#note-text")
+
+        def go(path: str) -> None:
+            page.evaluate("p => import('/js/router.js').then(m => m.navigate(p))", path)
+            wait(1200)
+
+        def open_form() -> None:
+            page.click("text=+ Add")
+            page.click('[data-action="show-note-form"]')
+
+        go(f"/items/{plaque}")
+        open_form()
+        c.check("an item's form shows what is being made", mic.text_content() == "Stop")
+        mic.dispatch_event("click")
+        listed()
         c.check("ended from an item, it is not still being made", not upload_off())
+        c.check("  ...and it still asks where to go", page.is_visible("#share-file-mode-section"))
+        page.click("#share-file-cancel")
+
+        # Made from an item's "+ Add" form
+        note.fill("half a note")
+        mic.dispatch_event("click")
+        wait(1500)
+        c.check("it counts in the form", "Recording..." in page.inner_text("#note-record-status"))
+        mic.dispatch_event("click")
+        listed()
+        c.check("made from an item, it opens the box", box.is_visible() and player.is_visible())
+        under = page.inner_text("#share-file-under")
+        c.check(f"  ...which names the item: {under}", under == "Goes under: Plaque photo")
+        c.check("  ...and doesn't ask", not page.is_visible("#share-file-mode-section"))
+        model.select_option("small")
+        page.click("#share-file-save")
+        wait()
+        c.check("it goes under that item", field("parent_id") == str(plaque))
+        c.check("  ...with the model, kept", field("model") == "small")
+        c.check("  ...and kept", field("keep_recording") == "true")
         held.pop().fulfill(status=422, json={"detail": "No speech detected in audio"})
         wait()
-        page.locator('[data-action="record-note"]').dispatch_event("click")
+        c.check("after a failure it is still here", box.is_visible() and player.is_visible())
+        page.click("#share-file-save")
+        wait()
+        part = {"source_type": "voice", "source_id": "r1", "title": "Recording A", "content": "x"}
+        made = call(base, "POST", "/api/items", {**part, "parent_id": plaque})["id"]
+        reply = {"title": "Recording A", "text": "x", "parent_id": plaque, "item_id": made}
+        held.pop().fulfill(status=201, json=reply)
+        wait(1000)
+        parts = page.locator("#children-list")
+        c.check("saved, it is among the parts", "Recording A" in parts.inner_text())
+        c.check("  ...and counted", "(1)" in page.inner_text("#parts-title"))
+        c.check("  ...and a half-typed note is kept", note.input_value() == "half a note")
+        page.click('[data-action="save-note"]')
+        wait(1000)
+        c.check("a typed note is saved as before", "half a note" in parts.inner_text())
+        c.check("  ...and the form closes", not note.is_visible())
+
+        # Cancel, and leaving the item meanwhile
+        open_form()
+        before = len(sent)
+        mic.dispatch_event("click")
+        wait(1300)
+        page.click('[data-action="cancel-note"]')
+        wait()
+        c.check("Cancel in the form saves nothing", not box.is_visible() and len(sent) == before)
+        c.check("  ...and ends it", record.text_content() == "Record" and not note.is_visible())
+        live = "window.__recorders.at(-1).stream.getTracks().some(t => t.readyState === 'live')"
+        c.check("  ...and lets go of the microphone", not page.evaluate(live))
+        open_form()
+        mic.dispatch_event("click")
         wait(800)
-        page.locator('[data-action="record-note"]').dispatch_event("click")
-        wait()
-        ended = not upload_off() and record.text_content() == "Record"
-        c.check("one made from an item leaves the Notes page ready", ended)
-        held.pop().fulfill(status=422, json={"detail": "No speech detected in audio"})
-        wait()
+        note.fill("typed while recording")
+        page.click('[data-action="save-note"]')
+        wait(1000)
+        c.check("a note saved meanwhile leaves Stop there", mic.is_visible())
+        go("/notes")
+        c.check("on the Notes page it is still being made", record.inner_text() == "Stop")
+        go(f"/items/{plaque}")
+        c.check("back on the item, the form shows it", mic.is_visible())
+        c.check("  ...with Stop", mic.text_content() == "Stop")
+        go("/notes")
+        record.dispatch_event("click")
+        listed()
+        under = page.inner_text("#share-file-under")
+        c.check("stopped on the Notes page it still names its item", "Plaque photo" in under)
+        page.click("#share-file-cancel")
+        page.set_input_files("#audio-file-input", JOURNAL)
+        listed()
+        c.check("the next one asks again", page.is_visible("#share-file-mode-section"))
+        c.check("  ...and names no item", not page.is_visible("#share-file-under"))
+        page.click("#share-file-cancel")
 
         # Leaving LeStash: the browser asks first, only while a recording isn't saved
         asked: list[str] = []

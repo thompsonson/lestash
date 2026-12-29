@@ -88,6 +88,8 @@ def upload_media(item_id: int, file: UploadFile):
             media_type = "image"
         elif mime == "application/pdf":
             media_type = "pdf"
+        elif mime and mime.startswith("audio/"):
+            media_type = "audio"
         else:
             media_type = "image"
         media_id = add_item_media(
