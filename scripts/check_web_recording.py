@@ -239,6 +239,33 @@ def run(base: str) -> list[str]:
         c.check("ended from an item, it is not still being made", not upload_off())
         held.pop().fulfill(status=422, json={"detail": "No speech detected in audio"})
         wait()
+        page.locator('[data-action="record-note"]').dispatch_event("click")
+        wait(800)
+        c.check("one started from an item turns Upload File off", upload_off())
+        page.locator('[data-action="record-note"]').dispatch_event("click")
+        wait()
+        c.check("  ...until it ends", not upload_off() and record.text_content() == "Record")
+        held.pop().fulfill(status=422, json={"detail": "No speech detected in audio"})
+        wait()
+
+        # Leaving LeStash: the browser asks first, only while a recording isn't saved
+        asked: list[str] = []
+        page.on("dialog", lambda d: (asked.append(d.type), d.dismiss()))
+        page.goto(base + "/notes")
+        wait(800)
+        c.check("leaving with nothing unsaved asks nothing", not asked)
+        record.click()
+        wait(1300)
+        page.evaluate("toggleRecording(); toggleRecording()")
+        listed()
+        wait(300)
+        c.check("a second press of Stop starts nothing", record.inner_text() == "Record")
+        page.mouse.click(5, 5)  # the browser asks only about a page that has been used
+        page.evaluate("setTimeout(() => location.reload())")
+        wait(800)
+        c.check(f"leaving with one unsaved asks first: {asked}", asked == ["beforeunload"])
+        c.check("  ...and staying keeps it", box.is_visible() and player.is_visible())
+        page.click("#share-file-cancel")
 
         c.check(f"no page errors{'' if not errors else f': {errors}'}", not errors)
         browser.close()

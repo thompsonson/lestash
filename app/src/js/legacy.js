@@ -888,8 +888,10 @@ function renderItemView(item) {
           mediaRecorder.ondataavailable = (e) => {
             if (e.data.size > 0) audioChunks.push(e.data);
           };
+          mediaRecorder.addEventListener('stop', recordingEnded);
           mediaRecorder.start(1000);
           isRecording = true;
+          drawNoteButtons();  // the Notes page shares the recorder
           btn.textContent = 'Stop';
           btn.classList.add('recording');
           recordingStartTime = Date.now();
@@ -1792,7 +1794,6 @@ function toggleRecording() {
 }
 
 async function startRecording() {
-  const btn = document.getElementById('record-btn');
   askingForMic = true;
   drawNoteButtons();
   try {
@@ -1817,8 +1818,6 @@ async function startRecording() {
 
     mediaRecorder.start(1000); // collect chunks every second
     isRecording = true;
-    btn.classList.add('recording');
-    btn.textContent = 'Stop';
     recordingStartTime = Date.now();
     updateRecordingTimer();
   } catch (e) {
@@ -1839,18 +1838,15 @@ function updateRecordingTimer() {
   recordingTimer = setTimeout(updateRecordingTimer, 1000);
 }
 
+// The recorder's stop event does the rest, so a second press before it changes nothing
 function stopRecording() {
-  recordingEnded();
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop();
   }
 }
 
 function recordingEnded() {
-  const btn = document.getElementById('record-btn');
   isRecording = false;
-  btn.classList.remove('recording');
-  btn.textContent = 'Record';
   clearTimeout(recordingTimer);
   document.getElementById('record-status').textContent = '';
   drawNoteButtons();
@@ -1859,7 +1855,10 @@ function recordingEnded() {
 // One recording at a time on the Notes page: made, or saved as a new note
 function drawNoteButtons() {
   const busy = askingForMic || savingNote;
-  document.getElementById('record-btn').disabled = busy && !isRecording;  // Stop always works
+  const record = document.getElementById('record-btn');
+  record.disabled = busy && !isRecording;  // Stop always works
+  record.classList.toggle('recording', isRecording);
+  record.textContent = isRecording ? 'Stop' : 'Record';
   const upload = document.getElementById('upload-btn');
   upload.style.pointerEvents = busy || isRecording ? 'none' : '';
   upload.style.opacity = busy || isRecording ? '0.5' : '';

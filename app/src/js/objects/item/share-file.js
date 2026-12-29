@@ -167,4 +167,8 @@ function wire() {
   $('share-file-cancel').addEventListener('click', close);
   $('share-file-save').addEventListener('click', save);
   $('share-file-keep').addEventListener('change', draw);
+  // Leaving LeStash, or reloading it, would lose a recording just made: the browser asks first
+  window.addEventListener('beforeunload', e => {
+    if (document.querySelector('#share-file-modal.open[data-unsaved]')) e.preventDefault();
+  });
 }
