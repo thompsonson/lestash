@@ -2,6 +2,7 @@
 
 import io
 
+import pytest
 from lestash.core.blobs import store_root
 from lestash.core.database import get_connection, get_media_dir
 
@@ -143,3 +144,25 @@ def test_a_papers_earlier_pdfs_are_numbered_by_when_each_was_replaced(client, te
         ("source_pdf_version", 1, "2026-12-07 09:00:00"),
         ("source_pdf_version", 2, "2026-12-08 09:00:00"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("name", "mime"),
+    [
+        ("r.webm", "audio/webm;codecs=opus"),
+        ("r.mp3", "audio/mpeg"),
+        ("r.mp3", "application/octet-stream"),
+        ("r.webm", "application/octet-stream"),
+    ],
+)
+def test_an_uploaded_recording_is_audio(client, test_config, name, mime) -> None:
+    """Labelled as an image, it had no player on its item's page (#515)."""
+    with get_connection(test_config) as conn:
+        item = conn.execute(
+            "INSERT INTO items (source_type, content) VALUES ('voice', 'x') RETURNING id"
+        ).fetchone()[0]
+        conn.commit()
+    resp = client.post(f"/api/items/{item}/media", files={"file": (name, b"sound", mime)})
+    assert resp.status_code == 201 and resp.json()["media_type"] == "audio"
+    (media,) = client.get(f"/api/items/{item}").json()["media"]
+    assert media["media_type"] == "audio" and media["available"]

@@ -722,7 +722,7 @@ Serve a media file. Returns the file directly (FileResponse) or redirects to URL
 Upload a media attachment (multipart/form-data, max 50MB).
 
 **Form field:** `file`
-**Response:** `MediaResponse` (status 201)
+**Response:** `MediaResponse` (status 201). `media_type` is `audio`, `pdf` or `image`, from the file's content type, or its name if that type is missing or `application/octet-stream`; anything else is `image`.
 
 An `image` item is dated when the picture was taken, from the image's EXIF time, stored in UTC (with no offset in the EXIF data, the server's local time zone is assumed), so images added together sort in the order they were taken.
 

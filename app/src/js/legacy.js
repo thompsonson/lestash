@@ -39,7 +39,7 @@ import { selfName, selfReady } from './objects/person/self.js';
 import { setSheet, onSheetClose } from './sheet.js';
 import {
   route, navigate, back, render, redraw, recover, setAddress, startRouter, routerReady, cacheItem,
-  cachedItem,
+  cachedItem, forgetItem,
 } from './router.js';
 
 /* ── Error visibility (Android WebView debugging) ── */
@@ -537,7 +537,6 @@ function renderItemView(item) {
   html += `<div class="item-detail-field">
     <div id="note-form" style="display:none">
       <textarea id="note-text" placeholder="Add a note..." rows="3" style="width:100%;resize:vertical;font-family:inherit;font-size:0.85rem;padding:0.5rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px"></textarea>
-      <audio id="note-audio-playback" controls style="display:none;width:100%;margin-top:0.25rem"></audio>
       <span id="note-record-status" style="font-size:0.75rem;color:var(--muted)"></span>
       <div style="display:flex;gap:0.5rem;margin-top:0.25rem;align-items:center">
         <button class="sync-btn" data-action="record-note" data-id="${item.id}" style="font-size:0.75rem;padding:0.25rem 0.5rem" title="Record voice note">Mic</button>
@@ -597,6 +596,7 @@ function renderItemView(item) {
   </div>`;
 
   container.innerHTML = html;
+  drawNoteButtons();  // a recording may be under way
   wireItemActions(container);
   const shotInput = container.querySelector('#copy-image-input');
   if (shotInput) {
@@ -833,166 +833,42 @@ function renderItemView(item) {
       renderItemView(item);
     }
     if (btn.dataset.action === 'show-note-form') {
-      document.getElementById('note-form').style.display = 'block';
+      showNoteForm(true);
       document.getElementById('note-text').focus();
-      btn.style.display = 'none';
     }
     if (btn.dataset.action === 'link-item') {
       openLinkDialog(parseInt(btn.dataset.id));
     }
     if (btn.dataset.action === 'record-note') {
-      // Toggle recording for item detail note form
-      const noteStatus = document.getElementById('note-record-status');
-      const notePlayback = document.getElementById('note-audio-playback');
-      if (isRecording) {
-        // Stop recording
-        isRecording = false;
-        btn.textContent = 'Mic';
-        btn.classList.remove('recording');
-        clearTimeout(recordingTimer);
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-          mediaRecorder.onstop = async () => {
-            mediaRecorder.stream.getTracks().forEach(t => t.stop());
-            recordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
-            // Show playback
-            notePlayback.src = URL.createObjectURL(recordedBlob);
-            notePlayback.style.display = 'block';
-            noteStatus.textContent = 'Transcribing...';
-            // Auto-transcribe
-            const ext = recordedBlob.type.includes('webm') ? 'webm' : 'ogg';
-            const file = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
-            try {
-              const data = await transcribeAudioFile(file);
-              if (data) {
-                document.getElementById('note-text').value = data.text;
-                noteStatus.textContent = `${data.text.split(' ').length} words — edit and save`;
-                // Store the server-created item ID for media attachment
-                btn.dataset.transcribedItemId = data.item_id;
-              }
-            } catch (e) {
-              noteStatus.textContent = 'Transcription failed — type your note instead';
-            }
-          };
-          mediaRecorder.stop();
-        }
-      } else {
-        // Start recording
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus'
-            : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
-          mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-          audioChunks = [];
-          recordedBlob = null;
-          mediaRecorder.ondataavailable = (e) => {
-            if (e.data.size > 0) audioChunks.push(e.data);
-          };
-          // Shares the Notes page's recorder, so a Stop there must be told it ended. That Stop
-          // loses this recording, as before: this form gets the Notes page's box in #515
-          mediaRecorder.addEventListener('stop', recordingEnded);
-          mediaRecorder.start(1000);
-          isRecording = true;
-          btn.textContent = 'Stop';
-          btn.classList.add('recording');
-          recordingStartTime = Date.now();
-          const updateTimer = () => {
-            if (!isRecording) return;
-            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
-            const m = Math.floor(elapsed / 60), s = elapsed % 60;
-            noteStatus.textContent = `Recording... ${m}:${String(s).padStart(2, '0')}`;
-            recordingTimer = setTimeout(updateTimer, 1000);
-          };
-          updateTimer();
-        } catch (e) {
-          showToast('Microphone error (' + e.name + '): ' + e.message, 'error');
-        }
-      }
+      toggleRecording({ id: item.id, title: item.title || item.preview || item.url || 'this item' });
     }
     if (btn.dataset.action === 'cancel-note') {
-      document.getElementById('note-form').style.display = 'none';
+      if (isRecording && recordingUnder && recordingUnder.id === item.id) discardRecording();
       document.getElementById('note-text').value = '';
-      const notePlayback = document.getElementById('note-audio-playback');
-      if (notePlayback) { notePlayback.src = ''; notePlayback.style.display = 'none'; }
-      const noteStatus = document.getElementById('note-record-status');
-      if (noteStatus) noteStatus.textContent = '';
-      recordedBlob = null;
-      if (isRecording) {
-        isRecording = false;
-        clearTimeout(recordingTimer);
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-          mediaRecorder.stream.getTracks().forEach(t => t.stop());
-          mediaRecorder.stop();
-        }
-      }
-      const addBtn = container.querySelector('[data-action="show-note-form"]');
-      if (addBtn) addBtn.style.display = '';
+      showNoteForm(false);
     }
     if (btn.dataset.action === 'save-note') {
       const textarea = document.getElementById('note-text');
       const content = textarea.value.trim();
-      if (!content && !recordedBlob) return;
+      if (!content) return;
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
-        const isVoice = !!recordedBlob;
-        const micBtn = container.querySelector('[data-action="record-note"]');
-        const transcribedItemId = micBtn ? micBtn.dataset.transcribedItemId : null;
-        let note;
-
-        if (transcribedItemId) {
-          // Server created item during transcription — PATCH with edits, reparent under this item
-          await api(`/api/items/${transcribedItemId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              content: content || '(audio recording)',
-              parent_id: item.id,
-            }),
-          });
-          // Attach raw audio as media
-          if (recordedBlob) {
-            const ext = recordedBlob.type.includes('webm') ? 'webm' : 'ogg';
-            const audioFile = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
-            const formData = new FormData();
-            formData.append('file', audioFile);
-            await api(`/api/items/${transcribedItemId}/media`, { method: 'POST', body: formData });
-          }
-          note = await api(`/api/items/${transcribedItemId}`);
-        } else {
-          // Text-only note or audio without transcription
-          note = await api('/api/items', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              source_type: 'note',
-              source_id: 'note-' + Date.now(),
-              content: content || '(audio recording)',
-              is_own_content: true,  // yours; no chat role word as its author (#367)
-              parent_id: item.id,
-              metadata: { input_type: isVoice ? 'voice' : 'text' },
-            }),
-          });
-          // Attach audio if present
-          if (recordedBlob && note.id) {
-            const ext = recordedBlob.type.includes('webm') ? 'webm' : 'ogg';
-            const audioFile = new File([recordedBlob], `recording.${ext}`, { type: recordedBlob.type });
-            const formData = new FormData();
-            formData.append('file', audioFile);
-            await api(`/api/items/${note.id}/media`, { method: 'POST', body: formData });
-          }
-        }
-
+        const note = await api('/api/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source_type: 'note',
+            source_id: 'note-' + Date.now(),
+            content,
+            is_own_content: true,  // yours; no chat role word as its author (#367)
+            parent_id: item.id,
+            metadata: { input_type: 'text' },
+          }),
+        });
         textarea.value = '';
-        document.getElementById('note-form').style.display = 'none';
-        const notePlayback = document.getElementById('note-audio-playback');
-        if (notePlayback) { notePlayback.src = ''; notePlayback.style.display = 'none'; }
-        const noteStatus = document.getElementById('note-record-status');
-        if (noteStatus) noteStatus.textContent = '';
-        recordedBlob = null;
-        if (micBtn) delete micBtn.dataset.transcribedItemId;
-        const addBtn = container.querySelector('[data-action="show-note-form"]');
-        if (addBtn) addBtn.style.display = '';
+        showNoteForm(false);
+        drawNoteButtons();  // it stays while a recording is being made from it
         // The new note among the parts, in the chosen order, if this item is still shown
         const list = document.getElementById('children-list');
         const shown = list && list.dataset.itemId === String(item.id);
@@ -1782,19 +1658,19 @@ async function importDriveUrl() {
 let isRecording = false;
 let mediaRecorder = null;
 let audioChunks = [];
-let recordedBlob = null;
+let recordingUnder = null;  // the item whose "+ Add" form it is made from, { id, title }
 let recordingStartTime = null;
 let recordingTimer = null;
 let askingForMic = false;
 let savingNote = false;
 
-function toggleRecording() {
+function toggleRecording(under = null) {
   if (isRecording) stopRecording();
   // The button can still have the focus behind the box that holds the last one
-  else if (!document.querySelector('.modal-overlay.open')) startRecording();
+  else if (!askingForMic && !savingNote && !document.querySelector('.modal-overlay.open')) startRecording(under);
 }
 
-async function startRecording() {
+async function startRecording(under) {
   askingForMic = true;
   drawNoteButtons();
   try {
@@ -1811,14 +1687,15 @@ async function startRecording() {
 
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      saveMadeRecording(new Blob(audioChunks, { type: mediaRecorder.mimeType }), Date.now() - recordingStartTime);
+      saveMadeRecording(new Blob(audioChunks, { type: mediaRecorder.mimeType }), Date.now() - recordingStartTime, under);
     };
 
-    // However it ends: Stop, the microphone going away, or an item's "+ Add" form taking it
+    // However it ends: Stop, Cancel, or the microphone going away
     mediaRecorder.addEventListener('stop', recordingEnded);
 
     mediaRecorder.start(1000); // collect chunks every second
     isRecording = true;
+    recordingUnder = under;
     recordingStartTime = Date.now();
     updateRecordingTimer();
   } catch (e) {
@@ -1834,8 +1711,7 @@ function updateRecordingTimer() {
   const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
   const mins = Math.floor(elapsed / 60);
   const secs = elapsed % 60;
-  document.getElementById('record-status').textContent =
-    `Recording... ${mins}:${String(secs).padStart(2, '0')}`;
+  sayRecording(`Recording... ${mins}:${String(secs).padStart(2, '0')}`);
   recordingTimer = setTimeout(updateRecordingTimer, 1000);
 }
 
@@ -1846,14 +1722,30 @@ function stopRecording() {
   }
 }
 
+// Cancel in the form it is made from: nothing is saved
+function discardRecording() {
+  const { stream } = mediaRecorder;
+  mediaRecorder.onstop = () => stream.getTracks().forEach(t => t.stop());
+  stopRecording();
+}
+
+// On the Notes page, and in the "+ Add" form of the item shown last
+function sayRecording(text) {
+  for (const id of ['record-status', 'note-record-status']) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+}
+
 function recordingEnded() {
   isRecording = false;
+  recordingUnder = null;
   clearTimeout(recordingTimer);
-  document.getElementById('record-status').textContent = '';
+  sayRecording('');
   drawNoteButtons();
 }
 
-// One recording at a time on the Notes page: made, or saved as a new note
+// One recording at a time, on the Notes page or from an item: made, or saved as a new note
 function drawNoteButtons() {
   const busy = askingForMic || savingNote;
   const record = document.getElementById('record-btn');
@@ -1864,11 +1756,26 @@ function drawNoteButtons() {
   upload.style.pointerEvents = busy || isRecording ? 'none' : '';
   upload.style.opacity = busy || isRecording ? '0.5' : '';
   upload.innerText = savingNote ? 'Transcribing...' : 'Upload File';
+  const mic = document.querySelector('#note-form [data-action="record-note"]');
+  if (!mic) return;
+  mic.disabled = record.disabled;
+  mic.classList.toggle('recording', isRecording);
+  mic.textContent = isRecording ? 'Stop' : 'Mic';
+  document.querySelector('#note-form [data-action="cancel-note"]').disabled = askingForMic;
+  // The item's page may be drawn again, or left and opened again, meanwhile
+  if (isRecording && recordingUnder && mic.dataset.id === String(recordingUnder.id)) showNoteForm(true);
+}
+
+function showNoteForm(shown) {
+  document.getElementById('note-form').style.display = shown ? 'block' : 'none';
+  const add = document.querySelector('#item-view-content [data-action="show-note-form"]');
+  if (add) add.style.display = shown ? 'none' : '';
 }
 
 // A recording just made: named by when, and saved from the same box as a shared one (#520).
-// Nothing else holds it, so if it isn't saved the box opens again with it.
-function saveMadeRecording(blob, ms) {
+// Nothing else holds it, so if it isn't saved the box opens again with it. Made from an
+// item's "+ Add" form, it goes under that item (#515).
+function saveMadeRecording(blob, ms, under) {
   const type = blob.type;
   const ext = type.includes('webm') ? 'webm' : type.includes('mp4') ? 'm4a' : 'ogg';  // Safari makes MP4
   const when = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -1883,9 +1790,25 @@ function saveMadeRecording(blob, ms) {
       if (!kept) open();
       return kept;
     },
-    saved: refreshAfterShare,
+    under,
+    saved: under ? res => recordingAdded(res, under.id) : refreshAfterShare,
   });
   open();
+}
+
+// Its item's page shows it without being drawn again, so a half-typed note stays
+async function recordingAdded(res, itemId) {
+  refreshAfterShare();
+  if (res.parent_id !== itemId) return;  // the item was deleted meanwhile
+  try {
+    await showNewPart(res.item_id, itemId);
+  } catch {
+    forgetItem(itemId);
+    showToast('The recording is saved. Open the item again to see it.', 'error');
+    return;
+  }
+  const mic = document.querySelector('#note-form [data-action="record-note"]');
+  if (mic && mic.dataset.id === String(itemId) && !isRecording && !document.getElementById('note-text').value.trim()) showNoteForm(false);
 }
 
 // Listen for Tauri STT events (Phase 3)

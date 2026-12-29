@@ -422,14 +422,15 @@
   </div>
 
   <!-- A shared recording, PDF, text or Markdown file, or a recording uploaded or made on
-       the Notes page (#520): a new item, or under one (#114) -->
+       the Notes page (#520) or from an item (#515): a new item, or under one (#114) -->
   <div class="modal-overlay" id="share-file-modal">
     <div class="modal" style="max-width:500px">
       <h2 id="share-file-heading">Save Shared File</h2>
       <div id="share-file-name" style="font-size:0.85rem;margin-bottom:0.25rem;overflow-wrap:anywhere"></div>
       <audio id="share-file-player" controls hidden style="width:100%;margin-bottom:0.5rem"></audio>
       <div id="share-file-hint" style="font-size:0.75rem;color:var(--muted);margin-bottom:0.75rem"></div>
-      <div style="margin-bottom:0.75rem">
+      <div id="share-file-under" hidden style="font-size:0.85rem;margin-bottom:0.75rem;overflow-wrap:anywhere">Goes under: <span id="share-file-under-title" style="color:var(--accent-text)"></span></div>
+      <div id="share-file-mode-section" style="margin-bottom:0.75rem">
         <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;margin-bottom:0.25rem">
           <input type="radio" name="share-file-mode" value="new" checked onchange="toggleAttachMode('share-file')"> Save as new item
         </label>
