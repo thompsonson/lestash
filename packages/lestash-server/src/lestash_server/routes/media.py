@@ -80,7 +80,9 @@ def upload_media(item_id: int, file: UploadFile):
 
         data = file.file.read()
         filename = file.filename or "upload.bin"
-        mime = file.content_type or mimetypes.guess_type(filename)[0]
+        mime = file.content_type
+        if not mime or mime == "application/octet-stream":  # the sender doesn't know: ask the name
+            mime = mimetypes.guess_type(filename)[0] or mime
 
         rel_path = save_media_file(item_id, data, filename, get_config())
 
