@@ -17,6 +17,7 @@ from lestash.core.exif import taken_at
 
 from lestash_server.deps import get_config, get_db
 from lestash_server.models import MediaResponse
+from lestash_server.routes.voice import AUDIO_MIME
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,12 @@ def upload_media(item_id: int, file: UploadFile):
         filename = file.filename or "upload.bin"
         mime = file.content_type
         if not mime or mime == "application/octet-stream":  # the sender doesn't know: ask the name
-            mime = mimetypes.guess_type(filename)[0] or mime
+            # Recordings first: Python calls .webm a video, and the app records in it
+            mime = (
+                AUDIO_MIME.get(Path(filename).suffix.lower())
+                or mimetypes.guess_type(filename)[0]
+                or mime
+            )
 
         rel_path = save_media_file(item_id, data, filename, get_config())
 

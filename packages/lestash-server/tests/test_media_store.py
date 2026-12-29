@@ -152,6 +152,7 @@ def test_a_papers_earlier_pdfs_are_numbered_by_when_each_was_replaced(client, te
         ("r.webm", "audio/webm;codecs=opus"),
         ("r.mp3", "audio/mpeg"),
         ("r.mp3", "application/octet-stream"),
+        ("r.webm", "application/octet-stream"),
     ],
 )
 def test_an_uploaded_recording_is_audio(client, test_config, name, mime) -> None:
