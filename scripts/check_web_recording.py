@@ -30,6 +30,13 @@ def run(base: str) -> list[str]:
     c = Checks()
     item = {"source_type": "image", "source_id": "p", "title": "Plaque photo", "content": "x"}
     plaque = call(base, "POST", "/api/items", item)["id"]
+    bare = {
+        "source_type": "web",
+        "source_id": "b",
+        "content": "",
+        "url": "https://example.org/post",
+    }
+    stub = call(base, "POST", "/api/items", bare)["id"]
     sent: list[str] = []
     held: list = []
 
@@ -286,6 +293,18 @@ def run(base: str) -> list[str]:
         wait(1000)
         c.check("a typed note is saved as before", "half a note" in parts.inner_text())
         c.check("  ...and the form closes", not note.is_visible())
+
+        # An item known only by its address is named by it, as its page is
+        go(f"/items/{stub}")
+        open_form()
+        mic.dispatch_event("click")
+        wait(1300)
+        mic.dispatch_event("click")
+        listed()
+        under = page.inner_text("#share-file-under")
+        c.check(f"with no title, the box gives the address: {under}", "example.org/post" in under)
+        page.click("#share-file-cancel")
+        go(f"/items/{plaque}")
 
         # Cancel, and leaving the item meanwhile
         open_form()

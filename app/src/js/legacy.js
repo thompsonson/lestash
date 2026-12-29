@@ -840,7 +840,7 @@ function renderItemView(item) {
       openLinkDialog(parseInt(btn.dataset.id));
     }
     if (btn.dataset.action === 'record-note') {
-      toggleRecording({ id: item.id, title: item.title || item.preview || 'this item' });
+      toggleRecording({ id: item.id, title: item.title || item.preview || item.url || 'this item' });
     }
     if (btn.dataset.action === 'cancel-note') {
       if (isRecording && recordingUnder && recordingUnder.id === item.id) discardRecording();
