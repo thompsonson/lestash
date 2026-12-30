@@ -1125,6 +1125,28 @@ class TestVoiceUpload:
         assert data["path"].startswith("voice/")
         assert data["size"] == len(b"fake audio data")
 
+    def test_upload_audio_same_name_keeps_both(self, client, tmp_path, monkeypatch):
+        """Two uploads with the same name get different files and keep their data (#510)."""
+        monkeypatch.setattr("lestash_server.routes.voice.Path.home", lambda: tmp_path)
+
+        first = client.post(
+            "/api/voice/upload",
+            files={"file": ("meeting.wav", io.BytesIO(b"first recording"), "audio/wav")},
+        )
+        second = client.post(
+            "/api/voice/upload",
+            files={"file": ("meeting.wav", io.BytesIO(b"second recording"), "audio/wav")},
+        )
+
+        assert first.status_code == 200
+        assert second.status_code == 200
+        first_path = first.json()["path"]
+        second_path = second.json()["path"]
+        assert first_path != second_path
+        cache_dir = tmp_path / ".cache" / "lestash" / "voice"
+        assert (cache_dir / first_path.removeprefix("voice/")).read_bytes() == b"first recording"
+        assert (cache_dir / second_path.removeprefix("voice/")).read_bytes() == b"second recording"
+
 
 class TestVoiceTranscribe:
     """Test POST /api/voice/transcribe endpoint."""
