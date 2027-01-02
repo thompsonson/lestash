@@ -22,6 +22,8 @@ class TestExtractVideoId:
             "https://youtu.be/dQw4w9WgXcQ?si=abc",
             "https://youtube.com/shorts/dQw4w9WgXcQ?is=1qk90BgxFsmmSYZO",
             "https://www.youtube.com/live/dQw4w9WgXcQ?feature=share",
+            "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+            "youtube.com/shorts/dQw4w9WgXcQ",
             "dQw4w9WgXcQ",
         ],
     )
@@ -29,7 +31,16 @@ class TestExtractVideoId:
         assert extract_video_id(url) == "dQw4w9WgXcQ"
 
     @pytest.mark.parametrize(
-        "url", ["https://example.com", "https://example.com/shorts/dQw4w9WgXcQ", "", "short"]
+        "url",
+        [
+            "https://example.com",
+            "https://example.com/shorts/dQw4w9WgXcQ",
+            "https://example.com/?u=https://youtube.com/shorts/dQw4w9WgXcQ",
+            "https://example.com/watch?v=dQw4w9WgXcQ",
+            "https://notyoutube.com/live/dQw4w9WgXcQ",
+            "",
+            "short",
+        ],
     )
     def test_other_links_have_none(self, url):
         assert extract_video_id(url) is None

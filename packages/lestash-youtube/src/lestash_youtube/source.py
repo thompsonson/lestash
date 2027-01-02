@@ -217,17 +217,19 @@ def subscription_to_item(subscription: dict[str, Any]) -> ItemCreate:
     )
 
 
+# A link to a video on YouTube itself, not another site's link that holds one (#523)
+_VIDEO_LINK = re.compile(
+    r"^(?:https?://)?(?:[\w-]+\.)*"
+    r"(?:youtube\.com/(?:watch/?\?(?:[^#]*&)?v=|shorts/|live/)|youtu\.be/)([\w-]{11})",
+    re.ASCII | re.IGNORECASE,
+)
+
+
 def extract_video_id(url_or_id: str) -> str | None:
     """The video ID in a YouTube link of any kind, or the ID itself if given one."""
-    for pattern in (
-        r"[?&]v=([a-zA-Z0-9_-]{11})",  # youtube.com/watch?v=ID
-        r"youtu\.be/([a-zA-Z0-9_-]{11})",
-        r"youtube\.com/(?:shorts|live)/([a-zA-Z0-9_-]{11})",  # (#523)
-        r"^([a-zA-Z0-9_-]{11})$",
-    ):
-        if match := re.search(pattern, url_or_id):
-            return match.group(1)
-    return None
+    if match := _VIDEO_LINK.match(url_or_id):
+        return match.group(1)
+    return url_or_id if re.fullmatch(r"[a-zA-Z0-9_-]{11}", url_or_id) else None
 
 
 def find_video_item(conn: sqlite3.Connection, video_id: str) -> int | None:

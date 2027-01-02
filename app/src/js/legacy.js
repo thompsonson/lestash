@@ -1946,7 +1946,8 @@ function toggleAttachMode(prefix, hasNewSection) {
 
 /* ── Capture Dialog (text/URL share) ── */
 function _isYouTubeUrl(url) {
-  return /youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\//.test(url || '');
+  // On YouTube itself: another site's link can hold a YouTube one (#523)
+  return /^(https?:\/\/)?([\w-]+\.)*(youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\/)/i.test(url || '');
 }
 
 // An arXiv paper's page or PDF; saved as the paper, with its PDF (#395)

@@ -115,6 +115,17 @@ CASES = [
         {},
         "capture-modal",
     ),
+    (
+        "a page whose link holds a YouTube one opens the capture dialog",
+        {
+            "mimeType": "text/plain",
+            "files": [],
+            "text": "https://example.org/?u=https://youtube.com/shorts/dQw4w9WgXcQ",
+            "subject": "A page",
+        },
+        {},
+        "capture-modal",
+    ),
 ] + [
     (
         f"a shared YouTube link opens the capture dialog: {link}",
@@ -173,7 +184,7 @@ def check_keep(page: Page, checks: Checks, audio: bool) -> None:
 
 def check_link(page: Page, checks: Checks, url: str) -> None:
     """A YouTube link of any kind is saved as the video, with its transcript (#523)."""
-    video = "youtu" in url
+    video = "example.org" not in url
     offered = page.locator("#capture-transcript-option").is_visible()
     checks.check(f"  ...its transcript is {'' if video else 'not '}offered", offered == video)
     sent: list[tuple[str, str]] = []
