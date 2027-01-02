@@ -217,20 +217,20 @@ def subscription_to_item(subscription: dict[str, Any]) -> ItemCreate:
     )
 
 
-def _extract_video_id(url_or_id: str) -> str | None:
-    """Extract YouTube video ID from a URL or return as-is if already an ID."""
-    # youtube.com/watch?v=ID
-    match = re.search(r"[?&]v=([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
+# A link to a video on YouTube itself, not another site's link that holds one (#523)
+_VIDEO_LINK = re.compile(
+    r"^(?:https?://)?(?:[\w-]+\.)*"
+    r"(?:youtube\.com/(?:watch/?\?(?:[^#]*&)?v=|shorts/|live/)|youtu\.be/)([\w-]{11})",
+    re.ASCII | re.IGNORECASE,
+)
+
+
+def extract_video_id(url_or_id: str) -> str | None:
+    """The video ID in a YouTube link of any kind, or the ID itself if given one."""
+    url_or_id = url_or_id.strip()
+    if match := _VIDEO_LINK.match(url_or_id):
         return match.group(1)
-    # youtu.be/ID
-    match = re.search(r"youtu\.be/([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
-        return match.group(1)
-    # Bare ID (11 chars)
-    if re.match(r"^[a-zA-Z0-9_-]{11}$", url_or_id):
-        return url_or_id
-    return None
+    return url_or_id if re.fullmatch(r"[a-zA-Z0-9_-]{11}", url_or_id) else None
 
 
 def find_video_item(conn: sqlite3.Connection, video_id: str) -> int | None:
@@ -753,7 +753,7 @@ class YouTubeSource(SourcePlugin):
             from lestash_youtube.client import get_transcript
 
             # Extract video ID from URL
-            video_id = _extract_video_id(url_or_id)
+            video_id = extract_video_id(url_or_id)
             if not video_id:
                 console.print(f"[red]Could not extract video ID from: {url_or_id}[/red]")
                 raise typer.Exit(1)

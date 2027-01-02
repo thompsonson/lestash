@@ -1013,7 +1013,7 @@ The transcript is linked as a child of the video item if one exists (a `liked:`/
 
 ### `POST /api/youtube/import-video`
 
-Import a YouTube video as its one `youtube` item, `history:{video_id}` (#368), and record a `saved` activity.
+Import a YouTube video as its one `youtube` item, `history:{video_id}` (#368), and record a `saved` activity. The link can be a `watch`, `youtu.be`, `shorts` or `live` one; the same goes for `fetch-transcript`.
 
 **Request:** `{ "url": "https://youtube.com/watch?v=...", "note": "optional note" }`
 **Response:** `{ "item_id": 123, "title": "Video Title", "created": true }`

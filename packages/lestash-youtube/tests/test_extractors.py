@@ -1,12 +1,50 @@
 """Tests for YouTube video extraction and transformation."""
 
+import pytest
 from lestash.models.item import ItemCreate
 from lestash_youtube.source import (
     comment_to_item,
+    extract_video_id,
     parse_iso8601_duration,
     subscription_to_item,
     video_to_item,
 )
+
+
+class TestExtractVideoId:
+    """A YouTube link of any kind gives its video ID (#523)."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=3",
+            "https://youtu.be/dQw4w9WgXcQ?si=abc",
+            "https://youtube.com/shorts/dQw4w9WgXcQ?is=1qk90BgxFsmmSYZO",
+            "https://www.youtube.com/live/dQw4w9WgXcQ?feature=share",
+            "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+            "youtube.com/shorts/dQw4w9WgXcQ",
+            "  https://youtu.be/dQw4w9WgXcQ\n",
+            "dQw4w9WgXcQ",
+        ],
+    )
+    def test_finds_the_id(self, url):
+        assert extract_video_id(url) == "dQw4w9WgXcQ"
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://example.com",
+            "https://example.com/shorts/dQw4w9WgXcQ",
+            "https://example.com/?u=https://youtube.com/shorts/dQw4w9WgXcQ",
+            "https://example.com/watch?v=dQw4w9WgXcQ",
+            "https://notyoutube.com/live/dQw4w9WgXcQ",
+            "",
+            "short",
+        ],
+    )
+    def test_other_links_have_none(self, url):
+        assert extract_video_id(url) is None
 
 
 class TestParseIso8601Duration:

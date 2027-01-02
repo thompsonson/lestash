@@ -1,7 +1,6 @@
 """YouTube API endpoints."""
 
 import logging
-import re
 
 from fastapi import APIRouter, HTTPException
 from lestash.core.activities import record_saved
@@ -12,19 +11,6 @@ from lestash_server.deps import get_db
 
 router = APIRouter(prefix="/api/youtube", tags=["youtube"])
 logger = logging.getLogger(__name__)
-
-
-def _extract_video_id(url_or_id: str) -> str | None:
-    """Extract YouTube video ID from a URL or bare ID."""
-    match = re.search(r"[?&]v=([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
-        return match.group(1)
-    match = re.search(r"youtu\.be/([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
-        return match.group(1)
-    if re.match(r"^[a-zA-Z0-9_-]{11}$", url_or_id):
-        return url_or_id
-    return None
 
 
 class TranscriptRequest(BaseModel):
@@ -46,11 +32,15 @@ def fetch_transcript(body: TranscriptRequest):
     """Fetch and store a YouTube video transcript."""
     try:
         from lestash_youtube.client import get_transcript
-        from lestash_youtube.source import resolve_transcript_parent, transcript_to_item
+        from lestash_youtube.source import (
+            extract_video_id,
+            resolve_transcript_parent,
+            transcript_to_item,
+        )
     except ImportError as e:
         raise HTTPException(status_code=501, detail="lestash-youtube not installed") from e
 
-    video_id = _extract_video_id(body.url)
+    video_id = extract_video_id(body.url)
     if not video_id:
         raise HTTPException(status_code=400, detail="Could not extract video ID from URL")
 
@@ -117,11 +107,11 @@ def import_video(body: ImportVideoRequest):
     """
     try:
         from lestash_youtube.client import create_youtube_client, get_video_details
-        from lestash_youtube.source import find_video_item, video_to_item
+        from lestash_youtube.source import extract_video_id, find_video_item, video_to_item
     except ImportError as e:
         raise HTTPException(status_code=501, detail="lestash-youtube not installed") from e
 
-    video_id = _extract_video_id(body.url)
+    video_id = extract_video_id(body.url)
     if not video_id:
         raise HTTPException(status_code=400, detail="Could not extract video ID from URL")
 
