@@ -227,6 +227,7 @@ _VIDEO_LINK = re.compile(
 
 def extract_video_id(url_or_id: str) -> str | None:
     """The video ID in a YouTube link of any kind, or the ID itself if given one."""
+    url_or_id = url_or_id.strip()
     if match := _VIDEO_LINK.match(url_or_id):
         return match.group(1)
     return url_or_id if re.fullmatch(r"[a-zA-Z0-9_-]{11}", url_or_id) else None

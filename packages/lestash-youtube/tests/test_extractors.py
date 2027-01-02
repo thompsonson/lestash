@@ -24,6 +24,7 @@ class TestExtractVideoId:
             "https://www.youtube.com/live/dQw4w9WgXcQ?feature=share",
             "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
             "youtube.com/shorts/dQw4w9WgXcQ",
+            "  https://youtu.be/dQw4w9WgXcQ\n",
             "dQw4w9WgXcQ",
         ],
     )
