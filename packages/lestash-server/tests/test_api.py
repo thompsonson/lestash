@@ -1684,12 +1684,15 @@ class TestImportVideo:
         resp = client.post("/api/youtube/import-video", json={"url": "https://example.com"})
         assert resp.status_code == 400
 
-    def test_dedup_returns_existing_video(self, client, test_config):
+    @pytest.mark.parametrize(
+        "link", ["youtu.be/{}", "youtube.com/shorts/{}?is=x", "www.youtube.com/live/{}"]
+    )
+    def test_dedup_returns_existing_video(self, client, test_config, link):
         existing_id = self._insert_video(test_config)
 
         resp = client.post(
             "/api/youtube/import-video",
-            json={"url": f"https://youtu.be/{self.VID}"},
+            json={"url": "https://" + link.format(self.VID)},
         )
 
         assert resp.status_code == 200

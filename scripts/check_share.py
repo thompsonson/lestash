@@ -115,6 +115,19 @@ CASES = [
         {},
         "capture-modal",
     ),
+] + [
+    (
+        f"a shared YouTube link opens the capture dialog: {link}",
+        {"mimeType": "text/plain", "files": [], "text": f"https://{link}", "subject": "A video"},
+        {},
+        "capture-modal",
+    )
+    for link in (
+        "www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "youtu.be/dQw4w9WgXcQ?si=x",
+        "youtube.com/shorts/dQw4w9WgXcQ?is=x",
+        "www.youtube.com/live/dQw4w9WgXcQ?feature=share",
+    )
 ]
 
 
@@ -156,6 +169,25 @@ def check_keep(page: Page, checks: Checks, audio: bool) -> None:
         page.wait_for_timeout(500)
         part = f'name="keep_recording"\r\n\r\n{str(keep).lower()}\r\n'
         checks.check(f"  ...saved with keep_recording={str(keep).lower()}", part in sent[-1])
+
+
+def check_link(page: Page, checks: Checks, url: str) -> None:
+    """A YouTube link of any kind is saved as the video, with its transcript (#523)."""
+    video = "youtu" in url
+    offered = page.locator("#capture-transcript-option").is_visible()
+    checks.check(f"  ...its transcript is {'' if video else 'not '}offered", offered == video)
+    sent: list[tuple[str, str]] = []
+
+    def saved(route):
+        sent.append((route.request.url.split("/api/")[1], route.request.post_data_json["url"]))
+        route.fulfill(json={"item_id": 1, "title": "A video", "created": True, "word_count": 9})
+
+    for path in ("youtube/import-video", "youtube/fetch-transcript", "items"):
+        page.route(f"**/api/{path}", saved)
+    page.click("#capture-save-btn")
+    page.wait_for_selector("#capture-modal:not(.open)", state="attached", timeout=8000)
+    wanted = ["youtube/import-video", "youtube/fetch-transcript"] if video else ["items"]
+    checks.check(f"  ...saved with {sent}", sent == [(w, url) for w in wanted])
 
 
 MODELS = ["base.en", "base", "small", "large-v3-turbo"]
@@ -318,9 +350,12 @@ def run(port: int) -> list[str]:
             if modal == "share-file-modal":
                 check_keep(page, checks, audio=share["mimeType"].startswith("audio/"))
                 check_model(page, checks, audio=share["mimeType"].startswith("audio/"))
+            if modal == "capture-modal":
+                check_link(page, checks, share["text"])
             checks.check(
                 f"  ...with no page errors{'' if not errors else f': {errors}'}", not errors
             )
+            page.unroute_all(behavior="ignoreErrors")  # a save redraws: requests may be out
             page.close()
         browser.close()
     return checks.failed

@@ -217,19 +217,16 @@ def subscription_to_item(subscription: dict[str, Any]) -> ItemCreate:
     )
 
 
-def _extract_video_id(url_or_id: str) -> str | None:
-    """Extract YouTube video ID from a URL or return as-is if already an ID."""
-    # youtube.com/watch?v=ID
-    match = re.search(r"[?&]v=([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
-        return match.group(1)
-    # youtu.be/ID
-    match = re.search(r"youtu\.be/([a-zA-Z0-9_-]{11})", url_or_id)
-    if match:
-        return match.group(1)
-    # Bare ID (11 chars)
-    if re.match(r"^[a-zA-Z0-9_-]{11}$", url_or_id):
-        return url_or_id
+def extract_video_id(url_or_id: str) -> str | None:
+    """The video ID in a YouTube link of any kind, or the ID itself if given one."""
+    for pattern in (
+        r"[?&]v=([a-zA-Z0-9_-]{11})",  # youtube.com/watch?v=ID
+        r"youtu\.be/([a-zA-Z0-9_-]{11})",
+        r"youtube\.com/(?:shorts|live)/([a-zA-Z0-9_-]{11})",  # (#523)
+        r"^([a-zA-Z0-9_-]{11})$",
+    ):
+        if match := re.search(pattern, url_or_id):
+            return match.group(1)
     return None
 
 
@@ -753,7 +750,7 @@ class YouTubeSource(SourcePlugin):
             from lestash_youtube.client import get_transcript
 
             # Extract video ID from URL
-            video_id = _extract_video_id(url_or_id)
+            video_id = extract_video_id(url_or_id)
             if not video_id:
                 console.print(f"[red]Could not extract video ID from: {url_or_id}[/red]")
                 raise typer.Exit(1)
